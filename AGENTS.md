@@ -2,8 +2,8 @@
 
 A self-hosted living-room streamer. This repo is the server, as a library: it finds and streams Usenet releases.
 It knows nothing of any frontend. A frontend is its own app that depends on the server (`nzbcast:server`) and runs it
-with `runNzbcast`, adding its own routes, which reach the server through `NzbCore`. Jellyfin's API, for the
-Swiftfin app, is the first, in the nzbcast-swiftfin repo, which is also what gets installed. The TV app and the browser app
+with `runNzbcast`, adding its own routes, which reach the server through `NzbCore`. Jellyfin's API, for
+Jellyfin apps, is the first, in the nzbcast-jellyfin repo, which is also what gets installed. The TV app and the browser app
 live in the nzbcast-tv repo. Both are checked out beside this one and take the server from this checkout.
 
 The old wiki, from before the repos split, is in the private nzbcast repo

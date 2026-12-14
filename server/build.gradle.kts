@@ -6,7 +6,7 @@ plugins {
 
 kotlin { jvmToolchain(17) }
 
-// nzbcast:server, so a frontend such as nzbcast-swiftfin can take it from a checkout of this one in a composite
+// nzbcast:server, so a frontend such as nzbcast-jellyfin can take it from a checkout of this one in a composite
 // build and run it with runNzbcast.
 group = "nzbcast"
 

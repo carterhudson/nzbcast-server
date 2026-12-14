@@ -17,8 +17,8 @@ fun main() = runNzbcast { core -> myRoutes(core) }
 ```
 
 To install NzbCast, install a frontend. The first is
-[nzbcast-swiftfin](https://github.com/carterhudson/nzbcast-swiftfin), which speaks Jellyfin's API to the Swiftfin
-app. The TV app and the browser app live in the nzbcast-tv repo. Frontends are checked out beside this repo and
+[nzbcast-jellyfin](https://github.com/carterhudson/nzbcast-jellyfin), Jellyfin's API for Jellyfin apps (Swiftfin,
+today). The TV app and the browser app live in the nzbcast-tv repo. Frontends are checked out beside this repo and
 take the server from this checkout. Streaming from Usenet is the
 [usenet-kotlin](https://github.com/carterhudson/usenet-kotlin) library.
 
