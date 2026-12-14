@@ -70,4 +70,13 @@ interface NzbCore {
 
     /** The server path that serves the stream with HTTP ranges, such as /stream/{id}. */
     fun streamPath(streamId: String): String
+
+    /**
+     * A token for an app that gave the server's password, to send with later requests; null when the password is
+     * wrong. Any password works when none is set. Streams need no token: their paths are unguessable.
+     */
+    fun signIn(password: String): String?
+
+    /** True when no password is set, or [token] came from [signIn] with the current password. */
+    fun isSignedIn(token: String?): Boolean
 }

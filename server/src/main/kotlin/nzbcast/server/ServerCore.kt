@@ -27,7 +27,12 @@ class ServerCore(
     private val playback: PlaybackService,
     private val streams: StreamRegistry,
     private val mediaProbe: MediaProbe,
+    private val access: Access,
 ) : NzbCore {
+    override fun signIn(password: String): String? = access.signIn(password)
+
+    override fun isSignedIn(token: String?): Boolean = access.isSignedIn(token)
+
     override suspend fun trending(type: MediaType): Outcome<List<TitleSummary>> = catalog.trending(type)
 
     override suspend fun search(query: String): Outcome<List<TitleSummary>> = catalog.search(query)

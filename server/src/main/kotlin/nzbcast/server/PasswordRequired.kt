@@ -1,0 +1,44 @@
+package nzbcast.server
+
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.createRouteScopedPlugin
+import io.ktor.server.application.install
+import io.ktor.server.response.header
+import io.ktor.server.response.respond
+import io.ktor.server.routing.Route
+import io.ktor.server.routing.RouteSelector
+import io.ktor.server.routing.RouteSelectorEvaluation
+import io.ktor.server.routing.RoutingResolveContext
+
+/**
+ * The routes [build] adds ask the browser for the password (an HTTP Basic login, any user name) when one is set.
+ * Other routes are untouched.
+ */
+fun Route.passwordRequired(
+    access: Access,
+    build: Route.() -> Unit,
+): Route {
+    val gated = createChild(PasswordRequiredSelector)
+    gated.install(
+        createRouteScopedPlugin("PasswordRequired") {
+            onCall { call ->
+                if (access.acceptsBasicLogin(call.request.headers[HttpHeaders.Authorization])) return@onCall
+                call.response.header(HttpHeaders.WWWAuthenticate, "Basic realm=\"NzbCast\", charset=\"UTF-8\"")
+                call.respond(HttpStatusCode.Unauthorized)
+            }
+        },
+    )
+    gated.build()
+    return gated
+}
+
+/** Matches whatever its parent does, so it only groups the routes under it. */
+private object PasswordRequiredSelector : RouteSelector() {
+    override suspend fun evaluate(
+        context: RoutingResolveContext,
+        segmentIndex: Int,
+    ): RouteSelectorEvaluation = RouteSelectorEvaluation.Transparent
+
+    override fun toString() = "(password required)"
+}

@@ -26,6 +26,8 @@ data class Settings(
      * servers in other regions, where different takedown laws may have left the article in place.
      */
     val usenetBlocks: List<NntpServer>,
+    /** NZBCAST_PASSWORD: asked for by the server's pages and by apps signing in; null leaves the server open. */
+    val password: String?,
     val libraryFile: Path,
     val environmentFile: Path,
     val missing: List<String>,
@@ -77,6 +79,7 @@ data class Settings(
                         connections = environment["${prefix}_CONNECTIONS"]?.trim()?.toIntOrNull() ?: 10,
                     )
                 },
+                password = environment["NZBCAST_PASSWORD"]?.takeIf { it.isNotBlank() },
                 libraryFile = Path(
                     environment["NZBCAST_DATA_DIR"]
                         ?: "${environment["XDG_DATA_HOME"] ?: "$home/.local/share"}/nzbcast",

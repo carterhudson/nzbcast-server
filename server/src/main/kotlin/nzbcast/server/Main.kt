@@ -154,6 +154,7 @@ fun appModule(settings: Settings) = module {
             playback = get(),
             streams = get(),
             mediaProbe = get(),
+            access = Access(settings.password),
         )
     }
 }
@@ -170,8 +171,11 @@ fun Application.module(
     routing {
         // "unconfigured" sends the TV to its Settings screen on start.
         get("/health") { call.respondText(if (settings.missing.isEmpty()) "ok" else "unconfigured") }
-        settingsRoutes(settings)
-        serverSettingsRoutes(settings)
+        passwordRequired(Access(settings.password)) {
+            settingsRoutes(settings)
+            serverSettingsRoutes(settings)
+            getKoin().getOrNull<LogBuffer>()?.let { logRoutes(it) }
+        }
         getKoin()
             .getOrNull<UsenetClient>()
             ?.let { client ->
@@ -187,7 +191,6 @@ fun Application.module(
             }
         // None without the server's services, as in tests.
         getKoin().getOrNull<NzbCore>()?.let { core -> frontend(core) }
-        getKoin().getOrNull<LogBuffer>()?.let { logRoutes(it) }
         // The settings page is the server's only page of its own, so the bare address opens it.
         get("/") { call.respondRedirect("/settings") }
     }
