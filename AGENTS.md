@@ -6,9 +6,9 @@ with `runNzbcast`, adding its own routes, which reach the server through `NzbCor
 apps, is the first, in the nzbcast-jellyfin repo, which is also what gets installed. The TV app and the browser app
 live in the nzbcast-tv repo. Both are checked out beside this one and take the server from this checkout.
 
-The GitHub wiki (https://github.com/carterhudson/nzbcast-server/wiki, cloned from
-`https://github.com/carterhudson/nzbcast-server.wiki.git`) explains how each part works and records every significant
-decision in its Decision Log. Read it before changing a design, and add to its Decision Log when you make one.
+The old wiki, from before the repos split, is in the private nzbcast repo
+(`https://github.com/carterhudson/nzbcast.wiki.git`). Its Decision Log records the earlier design decisions, and
+much of it still describes the TV app. Read it before changing a design.
 
 ## Modules
 

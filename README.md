@@ -54,10 +54,20 @@ NZBCAST_LANGUAGE=en        # optional, preferred audio language
 Watch progress, My List and failed releases are stored in `/var/lib/nzbcast/library.db`
 (`~/.local/share/nzbcast/library.db` when the server runs as a user).
 
+## Keep it at home
+
+NzbCast has no login. Anyone who can reach it can browse, play, and open the settings page, which shows your
+indexer API keys and TMDB token. So keep it on your home network, and don't forward its port to the internet. If you
+want it away from home, put it behind a VPN like Tailscale or WireGuard.
+
+## Disclaimer
+
+NzbCast doesn't host, index, or provide any content. It searches the indexers you set up and streams from the Usenet
+provider you pay for. What you stream is on you, so follow the laws where you live.
+
 ## Documentation
 
-The [wiki](https://github.com/carterhudson/nzbcast-server/wiki) covers the architecture, release selection and the
-decisions behind them. [AGENTS.md](AGENTS.md) maps the code.
+[AGENTS.md](AGENTS.md) maps the code.
 
 ## AI disclosure
 
