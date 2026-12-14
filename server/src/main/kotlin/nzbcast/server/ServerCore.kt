@@ -19,7 +19,7 @@ import nzbcast.shared.TitleDetail
 import nzbcast.shared.TitleSummary
 import nzbcast.shared.WatchedChange
 
-/** The server's services as wrappers see them. */
+/** The server's services as a frontend sees them. */
 class ServerCore(
     private val catalog: CatalogService,
     private val progress: ProgressStore,

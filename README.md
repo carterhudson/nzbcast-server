@@ -1,20 +1,25 @@
-# NzbCast
+# NzbCast server
 
-Streams movies and TV from Usenet without downloading them first. This repo is the server: it finds releases and
-streams them, and hosts the frontends that browse and play them as wrappers.
+Streams movies and TV from Usenet without downloading them first. This repo is the server, as a library: it finds
+releases and streams them. It has no frontend of its own. A frontend is its own app that depends on the server and
+runs it, adding the routes its players talk to.
 
 - **Server** (`server`): a Ktor server on port 8700. It searches your Newznab indexers, ranks the releases and streams
   the best one from your Usenet provider. It tries several releases at once and moves on when one is dead. Titles,
-  artwork and recommendations come from TMDB (The Movie Database).
-- **API** (`api`): what a frontend builds against: the data the server sends, and the wrapper contract. The server
-  loads every wrapper it finds when it starts.
-- **Wrappers**: frontends that live in their own repos and build against `api`. The first is Jellyfin's API, in the
-  nzbcast-jellyfin repo: Swiftfin browses and plays through the server at http://nzbcast.local/jellyfin. A wrapper
-  is installed by copying its jar into the server's `wrappers` folder (see below) and restarting the server.
-- **Settings page**: a form at http://nzbcast.local/settings for the keys and accounts below.
+  artwork and recommendations come from TMDB (The Movie Database). It also serves a settings page at `/settings`.
+- **API** (`api`): what a frontend builds against: the data the server sends, and `NzbCore`, what the server does
+  for a frontend.
 
-The TV app and the browser app live in the nzbcast-tv repo. It and nzbcast-jellyfin are checked out beside this
-one and take `api` from this checkout. Streaming from Usenet is the
+A frontend's `main` is one call:
+
+```kotlin
+fun main() = runNzbcast { core -> myRoutes(core) }
+```
+
+To install NzbCast, install a frontend. The first is
+[nzbcast-jellyfin](https://github.com/carterhudson/nzbcast-jellyfin), Jellyfin's API for Jellyfin apps such as
+Swiftfin. The TV app and the browser app live in the nzbcast-tv repo. Frontends are checked out beside this repo and
+take the server from this checkout. Streaming from Usenet is the
 [usenet-kotlin](https://github.com/carterhudson/usenet-kotlin) library.
 
 ## Requirements
@@ -22,27 +27,12 @@ one and take `api` from this checkout. Streaming from Usenet is the
 - A Usenet provider and a Newznab indexer (an API URL and key). More indexers, and block accounts on other
   providers, are optional.
 - A TMDB API read access token. An OMDb (Open Movie Database) key is optional and adds Rotten Tomatoes scores.
-- A PC running Ubuntu, anywhere on your network. The installer installs everything else.
-- To build it yourself: JDK 17 or newer.
+- To build it: JDK 17 or newer.
 
-## Install
+## Settings
 
-1. Install Ubuntu.
-2. Run:
-
-   ```bash
-   curl -fsSL https://github.com/carterhudson/nzbcast-server/releases/latest/download/install.sh | sudo bash
-   ```
-
-   It installs the server as a system service and names the machine `nzbcast` on your network (set
-   `NZBCAST_HOSTNAME` for another name), so the server is at http://nzbcast.local.
-
-   Run it again to update. Settings, watch progress and My List are kept. To remove NzbCast, run `uninstall.sh`
-   from the same release; `--purge` also deletes settings and the library.
-3. Fill in the settings at http://nzbcast.local/settings.
-
-The settings form writes `/etc/nzbcast/server.env` (`~/.config/nzbcast/server.env` when the server runs as a user,
-as on a TV box or a computer). You can also edit it by hand:
+The settings page writes `/etc/nzbcast/server.env` (`~/.config/nzbcast/server.env` when the server runs as a user).
+You can also edit it by hand:
 
 ```bash
 TMDB_READ_TOKEN=...
@@ -62,14 +52,7 @@ NZBCAST_LANGUAGE=en        # optional, preferred audio language
 ```
 
 Watch progress, My List and failed releases are stored in `/var/lib/nzbcast/library.db`
-(`~/.local/share/nzbcast/library.db` when the server runs as a user). Wrapper jars go in `wrappers` in the same
-folder; restart the server after adding one (`sudo systemctl restart nzbcast`).
-
-## Run on a computer
-
-```bash
-./gradlew :server:run      # set the variables above in the environment first
-```
+(`~/.local/share/nzbcast/library.db` when the server runs as a user).
 
 ## Documentation
 

@@ -7,7 +7,7 @@ plugins {
 group = "nzbcast"
 
 // What a frontend compiles against. The models are common code, for the JVM and for the browser app on WebAssembly;
-// the wrapper contract a server frontend implements is JVM only.
+// NzbCore, what the server does for a frontend, is JVM only.
 kotlin {
     jvmToolchain(17)
     jvm()

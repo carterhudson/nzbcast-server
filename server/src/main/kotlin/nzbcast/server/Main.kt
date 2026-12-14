@@ -41,10 +41,14 @@ import org.koin.ktor.ext.getKoin
 import io.ktor.client.HttpClient
 import kotlinx.serialization.json.Json
 
-/** The TV app and mpv run on the same box, so streams are served to them on loopback. */
+/** The server's own probes reach its streams on loopback, so the port is fixed here rather than by the frontend. */
 const val SERVER_PORT = 8700
 
-fun main() {
+/**
+ * Runs the server with a frontend, such as Jellyfin's API, and blocks until it stops. The frontend's routes sit
+ * beside the server's own (/stream, /settings, /logs, /health) and reach the server through [NzbCore].
+ */
+fun runNzbcast(frontend: Route.(NzbCore) -> Unit) {
     // Ktor and Exposed write to SLF4J, which has no backend here; failed requests reach the log through
     // StatusPages instead. This hides SLF4J's warning that it drops everything.
     System.setProperty("slf4j.internal.verbosity", "ERROR")
@@ -61,6 +65,7 @@ fun main() {
                 single { logs }
             },
             settings = settings,
+            frontend = frontend,
         )
     }.start(wait = true)
 }
@@ -156,6 +161,7 @@ fun appModule(settings: Settings) = module {
 fun Application.module(
     dependencies: Module,
     settings: Settings,
+    frontend: Route.(NzbCore) -> Unit = {},
 ) {
     install(Koin) { modules(dependencies) }
     install(ContentNegotiation) { json() }
@@ -179,14 +185,8 @@ fun Application.module(
                     }
                 }
             }
-        // Every frontend on the classpath or in the wrappers folder, such as Jellyfin's API; none without the
-        // server's services, as in tests.
-        getKoin().getOrNull<NzbCore>()?.let { core ->
-            for (wrapper in loadWrappers(settings.libraryFile.resolveSibling("wrappers"))) {
-                println("Mounting wrapper ${wrapper.name}")
-                with(wrapper) { install(core) }
-            }
-        }
+        // None without the server's services, as in tests.
+        getKoin().getOrNull<NzbCore>()?.let { core -> frontend(core) }
         getKoin().getOrNull<LogBuffer>()?.let { logRoutes(it) }
         // The settings page is the server's only page of its own, so the bare address opens it.
         get("/") { call.respondRedirect("/settings") }

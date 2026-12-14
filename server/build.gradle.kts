@@ -1,22 +1,23 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
-    application
+    `java-library`
 }
 
 kotlin { jvmToolchain(17) }
 
-application { mainClass = "nzbcast.server.MainKt" }
+// nzbcast:server, so a frontend such as nzbcast-jellyfin can take it from a checkout of this one in a composite
+// build and run it with runNzbcast.
+group = "nzbcast"
 
 dependencies {
-    implementation(project(":api"))
+    api(project(":api"))
     implementation(libs.usenet.ktor)
     implementation(libs.ktor.server.core)
     implementation(libs.ktor.server.cio)
     implementation(libs.ktor.server.content.negotiation)
     implementation(libs.ktor.server.html.builder)
     implementation(libs.ktor.server.status.pages)
-    // Wrapper jars hold only their own classes: the server provides api, Ktor with WebSockets and serialization.
     implementation(libs.ktor.server.websockets)
     implementation(libs.ktor.serialization.json)
     implementation(libs.ktor.client.core)
