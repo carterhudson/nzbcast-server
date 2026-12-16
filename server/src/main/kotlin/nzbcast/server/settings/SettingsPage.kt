@@ -15,7 +15,6 @@ import kotlinx.html.FormMethod
 import kotlinx.html.HTML
 import kotlinx.html.OL
 import kotlinx.html.TEMPLATE
-import kotlinx.html.a
 import kotlinx.html.attributesMapOf
 import kotlinx.html.body
 import kotlinx.html.button
@@ -63,8 +62,8 @@ import kotlin.time.Duration.Companion.seconds
 private val INDEXER_CHECK_TIMEOUT = 10.seconds
 
 /**
- * A form on the LAN for the server's keys and addresses, reached from the TV's Settings screen. Saving rewrites
- * server.env and exits; systemd (Restart=always) starts the server again with the new values.
+ * A form on the LAN for the server's keys and addresses. Saving rewrites server.env and exits; systemd
+ * (Restart=always) starts the server again with the new values.
  */
 fun Route.settingsRoutes(settings: Settings) {
     // Resolved on first request, so the server starts (and /health answers) before it is configured.
@@ -196,12 +195,7 @@ private fun HTML.settingsPage(
     body {
         header {
             h1 { +"NzbCast settings" }
-            p("muted") {
-                +"Saving restarts the server, and the TV reconnects by itself. "
-                +"To search the TV from a phone, by typing or by voice, open "
-                a(href = "/remote") { +"the remote" }
-                +" on the phone and bookmark it."
-            }
+            p("muted") { +"Saving restarts the server. Apps reconnect by themselves a few seconds later." }
         }
         if (saved) p("saved") { +"Saved. The server is restarting and will be back in a few seconds." }
         form(method = FormMethod.post) {
@@ -350,7 +344,7 @@ private fun FlowContent.indexerStatus(status: IndexerStatus) {
     }
 }
 
-/** The TV's Canopy palette, so the form looks like the app that links to it. */
+/** The Canopy palette: dark green with a warm accent. */
 internal const val SETTINGS_STYLE = """
     :root { --ground: #1f2e25; --raised: #2b3b31; --field: #18241d; --line: #3d5044; --accent: #e0b45e;
             --text: #f2ebdd; --muted: #a9b5a0; }

@@ -185,7 +185,7 @@ fun Application.module(
     knownHostsOnly(settings.hostNames)
     reportFailures()
     routing {
-        // "unconfigured" sends the TV to its Settings screen on start.
+        // "unconfigured" while a required setting is missing, for a frontend to point the viewer at the settings page.
         get("/health") { call.respondText(if (settings.missing.isEmpty()) "ok" else "unconfigured") }
         // First run: until a password is set, the settings page asks only for one and the logs wait for it.
         if (!access.isPasswordSet) {
