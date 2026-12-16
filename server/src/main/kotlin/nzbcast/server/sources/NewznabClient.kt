@@ -80,7 +80,10 @@ class NewznabClient(
 }
 
 internal fun parseNewznab(xml: String): List<NewznabItem> {
-    val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(xml.byteInputStream())
+    val factory = DocumentBuilderFactory.newInstance()
+    // An indexer's answer must not make the server read its own files or expand entities without end.
+    factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+    val document = factory.newDocumentBuilder().parse(xml.byteInputStream())
     val root = document.documentElement
     if (root.tagName == "error") error("Indexer error: ${root.getAttribute("description")}")
     val items = document.getElementsByTagName("item")

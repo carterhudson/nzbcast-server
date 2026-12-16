@@ -1,8 +1,11 @@
 package nzbcast.server.sources
 
 import java.time.ZonedDateTime
+import kotlin.io.path.createTempFile
+import kotlin.io.path.writeText
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 
 class SourceParsingTest {
     private val now = ZonedDateTime.parse("2026-12-07T00:00:00Z")
@@ -131,5 +134,19 @@ class SourceParsingTest {
             expected = listOf("The.Matrix.1999.1080p.BluRay.x264" to 12345L),
             actual = items.map { it.title to it.sizeBytes },
         )
+    }
+
+    @Test
+    fun `Newznab results cannot pull in a local file`() {
+        val secret = createTempFile().apply { writeText("secret") }
+        val xml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE rss [<!ENTITY leak SYSTEM "${secret.toUri()}">]>
+            <rss version="2.0"><channel>
+              <item><title>&leak;</title><guid>g</guid><link>https://indexer/get/g</link></item>
+            </channel></rss>
+        """.trimIndent()
+
+        assertFails { parseNewznab(xml) }
     }
 }
