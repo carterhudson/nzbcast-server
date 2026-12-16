@@ -81,8 +81,13 @@ class LibraryStoresTest {
             actual = library.resumePoint(MediaType.SHOW, 7, seasons),
         )
         assertEquals(
-            expected = mapOf(1 to 0.3),
-            actual = library.episodeFractions(showId = 7, season = 1),
+            expected = mapOf(
+                1 to EpisodeProgress(
+                    watchedFraction = 0.3,
+                    positionSeconds = 300.0,
+                ),
+            ),
+            actual = library.episodeProgress(showId = 7, season = 1),
         )
     }
 
@@ -124,7 +129,15 @@ class LibraryStoresTest {
         val episode = PlayTarget.Episode(tmdbId = 7, season = 1, episode = 1)
         library.setWatched(WatchedChange(title = show, target = episode, watched = true))
 
-        assertEquals(mapOf(1 to 1.0), library.episodeFractions(showId = 7, season = 1))
+        assertEquals(
+            expected = mapOf(
+                1 to EpisodeProgress(
+                    watchedFraction = 1.0,
+                    positionSeconds = 0.0,
+                ),
+            ),
+            actual = library.episodeProgress(showId = 7, season = 1),
+        )
         assertEquals(
             expected = PlayTarget.Episode(tmdbId = 7, season = 1, episode = 2),
             actual = library.resumePoint(MediaType.SHOW, 7, seasons)?.target,

@@ -13,6 +13,8 @@ data class EpisodeSummary(
     val runtimeMinutes: Int?,
     /** 0 when never started, 1 when watched. */
     val watchedFraction: Double = 0.0,
+    /** Where the viewer stopped, on the release they played; 0 when never started. */
+    val positionSeconds: Double = 0.0,
     /** Every release was dead when last tried. */
     val unavailable: Boolean = false,
 )

@@ -2,6 +2,7 @@ package nzbcast.server.catalog
 
 import kotlinx.coroutines.CancellationException
 import nzbcast.api.Outcome
+import nzbcast.server.library.EpisodeProgress
 import nzbcast.server.library.MyListStore
 import nzbcast.server.library.UnavailableStore
 import nzbcast.server.library.ProgressStore
@@ -38,8 +39,8 @@ class CatalogService(
         tmdb.season(
             showId = showId,
             season = season,
-        ).episodes.map { it.toEpisodeSummary() }.withWatchedFractions(
-            progress.episodeFractions(
+        ).episodes.map { it.toEpisodeSummary() }.withProgress(
+            progress.episodeProgress(
                 showId = showId,
                 season = season,
             ),
@@ -187,8 +188,13 @@ internal fun TmdbDetail.toTitleDetail(
         },
 )
 
-private fun List<EpisodeSummary>.withWatchedFractions(fractions: Map<Int, Double>) =
-    map { episode -> fractions[episode.number]?.let { episode.copy(watchedFraction = it) } ?: episode }
+private fun List<EpisodeSummary>.withProgress(progress: Map<Int, EpisodeProgress>) = map { episode ->
+    val watched = progress[episode.number] ?: return@map episode
+    episode.copy(
+        watchedFraction = watched.watchedFraction,
+        positionSeconds = watched.positionSeconds,
+    )
+}
 
 /** Seasons other than TMDB's "Specials" (season 0), with at least one episode. */
 private fun List<SeasonSummary>.regular() = filter { it.number > 0 && it.episodeCount > 0 }

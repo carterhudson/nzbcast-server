@@ -194,20 +194,24 @@ class ProgressStore(private val database: Database) {
         return nextEpisode(episode, seasons)?.let { ResumePoint(it, positionSeconds = 0.0) }
     }
 
-    /** Watched fraction per episode number in one season. */
-    suspend fun episodeFractions(
+    /** Progress per episode number in one season. */
+    suspend fun episodeProgress(
         showId: Int,
         season: Int,
-    ): Map<Int, Double> = database.query {
+    ): Map<Int, EpisodeProgress> = database.query {
         titleProgress(MediaType.SHOW, showId)
             .filter { it[ProgressTable.season] == season }
             .associate { row ->
                 val duration = row[ProgressTable.durationSeconds]
-                row[ProgressTable.episode] to when {
-                    row[ProgressTable.watched] -> 1.0
-                    duration > 0 -> row[ProgressTable.positionSeconds] / duration
-                    else -> 0.0
-                }
+                val position = row[ProgressTable.positionSeconds]
+                row[ProgressTable.episode] to EpisodeProgress(
+                    watchedFraction = when {
+                        row[ProgressTable.watched] -> 1.0
+                        duration > 0 -> position / duration
+                        else -> 0.0
+                    },
+                    positionSeconds = position,
+                )
             }
     }
 
