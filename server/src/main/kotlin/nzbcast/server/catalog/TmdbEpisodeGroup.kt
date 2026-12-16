@@ -16,6 +16,7 @@ data class TmdbEpisodeGroup(
 ) {
     @Serializable
     data class Season(
+        val name: String = "",
         val order: Int,
         val episodes: List<Episode> = emptyList(),
     )

@@ -47,6 +47,25 @@ class AnimeEpisodesTest {
     }
 
     @Test
+    fun `an episode an ordering puts in Specials gets no release number`() {
+        val specials = TmdbEpisodeGroup.Season(
+            name = "Specials",
+            order = 0,
+            episodes = listOf(
+                TmdbEpisodeGroup.Episode(
+                    order = 0,
+                    seasonNumber = 1,
+                    episodeNumber = 38,
+                ),
+            ),
+        )
+        val withSpecials = seasons.copy(groups = listOf(specials) + seasons.groups)
+
+        assertNull(withSpecials.releaseNumber(season = 1, episode = 38))
+        assertEquals(2 to 1, withSpecials.releaseNumber(season = 1, episode = 25))
+    }
+
+    @Test
     fun `the release ordering is a TV group, else a production group of seasons`() {
         val arcs = seasons.copy(name = "Story Arcs", type = 5)
         val tv = seasons.copy(name = "Aired", type = 7)

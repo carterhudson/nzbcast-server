@@ -72,12 +72,13 @@ internal fun List<TmdbEpisodeGroup>.releaseOrdering(): TmdbEpisodeGroup? = first
 
 /**
  * Where TMDB's [season] and [episode] fall in this ordering, as (season, episode): Tokyo Revengers' S01E25 is S02E01.
- * Null when the ordering leaves the episode out or numbers it the same.
+ * A group's order is its season. Null when the ordering leaves the episode out, puts it in Specials, or numbers it
+ * the same.
  */
 internal fun TmdbEpisodeGroup.releaseNumber(
     season: Int,
     episode: Int,
-): Pair<Int, Int>? = groups.firstNotNullOfOrNull { group ->
+): Pair<Int, Int>? = groups.filterNot { it.name.equals("Specials", ignoreCase = true) }.firstNotNullOfOrNull { group ->
     val position = group.episodes
         .sortedBy { it.order }
         .indexOfFirst { it.seasonNumber == season && it.episodeNumber == episode }
