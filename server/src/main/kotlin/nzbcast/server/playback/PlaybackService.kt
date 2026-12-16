@@ -125,7 +125,16 @@ class PlaybackService(
      */
     private suspend fun attempt(source: Source): Outcome<String> = try {
         val item = sources.item(source.id) ?: error("Unknown source")
-        when (val opened = usenet.open(Nzb.parse(sources.nzb(item)))) {
+        val nzb = Nzb.parse(sources.nzb(item))
+        // An indexer at its limit answers with an error in place of the NZB, which says nothing about the release.
+        if (nzb.files.isEmpty()) {
+            println("Release ${source.releaseName} could not be fetched from the indexer: no files in its NZB")
+            return Outcome.Unavailable(
+                service = "Indexer",
+                reason = "No files in the NZB",
+            )
+        }
+        when (val opened = usenet.open(nzb)) {
             is OpenResult.Ready -> Outcome.Ok("$streamBaseUrl/stream/${streams.register(opened.file)}")
             is OpenResult.Dead -> {
                 sources.markFailed(source.id)
