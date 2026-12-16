@@ -1,15 +1,15 @@
 package nzbcast.server
 
 import nzbcast.server.sources.LanguagePreferences
+import nzbcast.server.settings.readEnvironment
 import nzbcast.server.sources.Language
 import io.github.carterhudson.usenet.NntpServer
 import java.nio.file.Path
 import kotlin.io.path.Path
 
 /**
- * Everything the server needs from outside, read once at startup from the environment (the systemd unit loads
- * [environmentFile]). A missing required value starts the server anyway, listed in [missing], so the settings page
- * can fill it in.
+ * Everything the server needs from outside, read once at startup from [environmentFile] and the environment, which
+ * wins. A missing required value starts the server anyway, listed in [missing], so the settings page can fill it in.
  */
 data class Settings(
     val tmdbReadToken: String,
@@ -38,10 +38,19 @@ data class Settings(
     val missing: List<String>,
 ) {
     companion object {
-        fun fromEnvironment(environment: Map<String, String> = System.getenv()): Settings {
+        /**
+         * The file is read here, not by systemd, which would take quotes and backslashes in a value as its own
+         * syntax: the settings page writes each value as it was typed.
+         */
+        fun fromEnvironment(processEnvironment: Map<String, String> = System.getenv()): Settings {
+            val home = processEnvironment["HOME"] ?: System.getProperty("user.home")
+            val environmentFile = Path(
+                "${processEnvironment["XDG_CONFIG_HOME"] ?: "$home/.config"}/nzbcast",
+                "server.env",
+            )
+            val environment = readEnvironment(environmentFile) + processEnvironment
             val missing = mutableListOf<String>()
             fun required(name: String) = environment[name]?.takeIf { it.isNotBlank() } ?: "".also { missing += name }
-            val home = environment["HOME"] ?: System.getProperty("user.home")
             return Settings(
                 tmdbReadToken = required("TMDB_READ_TOKEN"),
                 omdbApiKey = environment["OMDB_API_KEY"]?.takeIf { it.isNotBlank() },
@@ -92,10 +101,7 @@ data class Settings(
                         ?: "${environment["XDG_DATA_HOME"] ?: "$home/.local/share"}/nzbcast",
                     "library.db",
                 ),
-                environmentFile = Path(
-                    "${environment["XDG_CONFIG_HOME"] ?: "$home/.config"}/nzbcast",
-                    "server.env",
-                ),
+                environmentFile = environmentFile,
                 missing = missing,
             )
         }

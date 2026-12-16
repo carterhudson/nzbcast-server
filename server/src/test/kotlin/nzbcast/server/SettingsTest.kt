@@ -1,9 +1,29 @@
 package nzbcast.server
 
+import kotlin.io.path.createDirectories
+import kotlin.io.path.createTempDirectory
+import kotlin.io.path.writeText
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class SettingsTest {
+    @Test
+    fun `server env is read as written, and the environment wins over it`() {
+        val config = createTempDirectory()
+        config.resolve("nzbcast").createDirectories().resolve("server.env").writeText(
+            "NZBCAST_PASSWORD=\"quoted\\back\"\nUSENET_HOST=file.example.com\n",
+        )
+        val settings = Settings.fromEnvironment(
+            mapOf(
+                "HOME" to "/nonexistent",
+                "XDG_CONFIG_HOME" to config.toString(),
+                "USENET_HOST" to "environment.example.com",
+            ),
+        )
+        assertEquals("\"quoted\\back\"", settings.password)
+        assertEquals("environment.example.com", settings.usenet.host)
+    }
+
     @Test
     fun `extra indexers follow the first in number order and ones without a URL are left out`() {
         val settings = Settings.fromEnvironment(

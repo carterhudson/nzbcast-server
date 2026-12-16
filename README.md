@@ -30,8 +30,9 @@ today). Frontends are checked out beside this repo and take the server from this
 
 ## Settings
 
-The settings page writes `/etc/nzbcast/server.env` (`~/.config/nzbcast/server.env` when the server runs as a user).
-You can also edit it by hand:
+The settings page writes `/etc/nzbcast/server.env` (`~/.config/nzbcast/server.env` when the server runs as a user),
+and the server reads it when it starts. You can also edit it by hand, one `NAME=value` per line, with the value as is
+and no quotes. Environment variables of the same names win over the file.
 
 ```bash
 TMDB_READ_TOKEN=...

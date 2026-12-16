@@ -27,9 +27,9 @@ Kotlin 2.5, JVM toolchain 17. Versions live in `gradle/libs.versions.toml`.
 - `Main.kt`: `runNzbcast(frontend)`, which a frontend's `main` calls, plus the Koin module and routing. `/health`
   returns `unconfigured` when required settings are missing. `/` opens the settings page. The frontend's routes get
   a `ServerCore`, which implements `NzbCore` over the services below.
-- `Settings.kt`: all configuration comes from environment variables, read once at startup. A frontend's systemd unit loads
-  them from `~/.config/nzbcast/server.env`. Missing values do not stop the server; `settings/` serves a web form
-  that writes that file.
+- `Settings.kt`: all configuration, read once at startup from `~/.config/nzbcast/server.env` and environment
+  variables, which win. The server reads the file itself, not systemd, so values are taken as written. Missing
+  values do not stop the server; `settings/` serves a web form that writes that file.
 - `catalog/`: TMDB (metadata, recommendations) and optional OMDb (Rotten Tomatoes) lookups.
 - `sources/`: Newznab search across every configured indexer, merged into one list, release parsing and ranking,
   language preferences.
