@@ -16,8 +16,11 @@ import nzbcast.shared.PlayFailure
 import nzbcast.shared.PlayRequest
 import nzbcast.shared.PlayResult
 import nzbcast.shared.PlayTarget
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.test.Test
 import kotlin.test.assertEquals
+
+private const val INDEXER_ERROR = """<error code="429" description="Request limit reached"/>"""
 
 class PlaybackServiceTest {
     private val database = testDatabase()
@@ -48,20 +51,61 @@ class PlaybackServiceTest {
         unavailable = UnavailableStore(database),
     )
 
-    private fun movieAnswers(nzb: String): (Url) -> String? = { url ->
+    /** Releases whose NZB was asked for, by name. */
+    private val fetched: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /** TMDB and an indexer listing [releases], whose NZB links all answer with an indexer error. */
+    private fun movieAnswers(
+        releases: List<String> = listOf("Movie.2020.1080p.WEB"),
+    ): (Url) -> String? = { url ->
         when {
             url.encodedPath == "/3/movie/1" -> """{"id":1,"original_language":"en","external_ids":{"imdb_id":"tt1"}}"""
-            url.encodedPath == "/api" -> newznabResults("Movie.2020.1080p.WEB")
-            url.encodedPath.startsWith("/get/") -> nzb
+            url.encodedPath == "/api" -> newznabResults(*releases.toTypedArray())
+            url.encodedPath.startsWith("/get/") -> {
+                fetched += url.encodedPath.removePrefix("/get/")
+                INDEXER_ERROR
+            }
             else -> null
         }
     }
 
+    private val threeReleases = listOf("Movie.2020.1080p.WEB", "Movie.2020.1080p.BluRay", "Movie.2020.720p.WEB")
+
+    @Test
+    fun `a chosen release is the only one tried`() = runTest {
+        playback(movieAnswers(releases = threeReleases)).play(
+            PlayRequest(
+                target = PlayTarget.Movie(1),
+                sourceId = "Movie.2020.720p.WEB",
+            ),
+        )
+
+        assertEquals(
+            expected = setOf("Movie.2020.720p.WEB"),
+            actual = fetched,
+        )
+    }
+
+    @Test
+    fun `releases known to be dead are not tried again`() = runTest {
+        failedReleases.markFailed("Movie.2020.1080p.WEB")
+
+        playback(movieAnswers(releases = threeReleases)).play(
+            PlayRequest(
+                target = PlayTarget.Movie(1),
+                failedSourceId = "Movie.2020.720p.WEB",
+            ),
+        )
+
+        assertEquals(
+            expected = setOf("Movie.2020.1080p.BluRay"),
+            actual = fetched,
+        )
+    }
+
     @Test
     fun `an indexer error in place of an NZB leaves the release eligible`() = runTest {
-        val result = playback(
-            movieAnswers(nzb = """<error code="429" description="Request limit reached"/>"""),
-        ).play(PlayRequest(PlayTarget.Movie(1)))
+        val result = playback(movieAnswers()).play(PlayRequest(PlayTarget.Movie(1)))
 
         assertEquals(
             expected = PlayResult.Failed(PlayFailure.Unreachable("Indexer")),
