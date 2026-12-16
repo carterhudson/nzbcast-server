@@ -2,6 +2,7 @@ package nzbcast.server.settings
 
 import io.ktor.client.HttpClient
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.Parameters
 import io.ktor.server.html.respondHtml
 import io.ktor.server.request.receiveParameters
 import io.ktor.server.response.respond
@@ -85,31 +86,15 @@ fun Route.settingsRoutes(settings: Settings) {
     }
     post("/settings") {
         if (!call.isSameOrigin()) return@post call.respond(HttpStatusCode.Forbidden, "Cross-site request refused")
-        val form = call.receiveParameters()
-        val values = readEnvironment(settings.environmentFile).toMutableMap()
-        for (field in FIELDS) {
-            val value = form[field.name]?.clean() ?: continue
-            // A blank secret means "keep"; a blank plain value clears it.
-            if (field.secret && value.isEmpty()) continue
-            values[field.name] = value
-        }
-        for (name in form.names()) {
-            val match = BLOCK_FIELD.matchEntire(name) ?: continue
-            val value = form[name]?.clean() ?: continue
-            // The page never holds a saved account's password, so a blank one keeps it.
-            if (match.groupValues[2] == "PASS" && value.isEmpty()) continue
-            values[name] = value
-        }
-        // A removed account comes back with a blank host: forget everything it had.
-        val removed = values.keys.filterTo(mutableSetOf()) { name ->
-            val number = BLOCK_FIELD.matchEntire(name)?.groupValues?.get(1) ?: return@filterTo false
-            values["USENET_BLOCK_${number}_HOST"].isNullOrBlank()
-        }
-        values -= removed
+        val saved = readEnvironment(settings.environmentFile)
+        val values = changedSettings(
+            form = call.receiveParameters(),
+            saved = saved,
+        )
         writeEnvironment(
             file = settings.environmentFile,
             values = values,
-            removed = removed,
+            removed = saved.keys - values.keys,
         )
         call.respondHtml {
             settingsPage(
@@ -120,6 +105,52 @@ fun Route.settingsRoutes(settings: Settings) {
         }
         restartSoon()
     }
+}
+
+/**
+ * server.env's [saved] values with the [form]'s changes. A blank key or password keeps the saved one, but only while
+ * the address it was saved for stays the same: it is never sent to another server. A block account sent back with a
+ * blank host was removed, and goes with everything it had.
+ */
+internal fun changedSettings(
+    form: Parameters,
+    saved: Map<String, String>,
+): Map<String, String> {
+    val values = saved.toMutableMap()
+    val newSecrets = mutableSetOf<String>()
+    for (field in FIELDS) {
+        val value = form[field.name]?.clean() ?: continue
+        // A blank secret means "keep"; a blank plain value clears it.
+        if (field.secret && value.isEmpty()) continue
+        values[field.name] = value
+        if (field.secret) newSecrets += field.name
+    }
+    for (name in form.names()) {
+        val match = BLOCK_FIELD.matchEntire(name) ?: continue
+        val value = form[name]?.clean() ?: continue
+        val isPassword = match.groupValues[2] == "PASS"
+        // The page never holds a saved account's password, so a blank one keeps it.
+        if (isPassword && value.isEmpty()) continue
+        values[name] = value
+        if (isPassword) newSecrets += name
+    }
+    for (secret in saved.keys - newSecrets) {
+        val address = secret.address() ?: continue
+        if (values[address]?.trim() != saved[address]?.trim()) values -= secret
+    }
+    // A removed account comes back with a blank host: forget everything it had.
+    values.keys.removeAll { name ->
+        val number = BLOCK_FIELD.matchEntire(name)?.groupValues?.get(1) ?: return@removeAll false
+        values["USENET_BLOCK_${number}_HOST"].isNullOrBlank()
+    }
+    return values
+}
+
+/** The name of the address a key or password is sent to, such as USENET_HOST for USENET_PASS; null for others. */
+private fun String.address(): String? = when {
+    this == "NEWZNAB_API_KEY" -> "NEWZNAB_URL"
+    endsWith("_PASS") -> "${removeSuffix("_PASS")}_HOST"
+    else -> null
 }
 
 /** Whether the saved indexer answers with its key; null until both its URL and key are set. */
