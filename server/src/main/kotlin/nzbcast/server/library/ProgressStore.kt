@@ -84,7 +84,9 @@ class ProgressStore(private val database: Database) {
             return@query
         }
         val now = System.currentTimeMillis()
-        val episodes = seasons.sortedBy { it.number }.flatMap { season -> (1..season.episodeCount).map { season.number to it } }
+        val episodes = seasons
+            .sortedBy { it.number }
+            .flatMap { season -> (1..season.episodeCount).map { season.number to it } }
         ProgressTable.batchUpsert(episodes.withIndex()) { [index, episode] ->
             progressRow(
                 title = title,
@@ -128,11 +130,12 @@ class ProgressStore(private val database: Database) {
     /**
      * Titles to pick up again, most recent first: anything stopped part way, plus shows whose last episode was
      * finished (their next episode waits). Titles removed from the row stay out until played again. A show with no
-     * next episode is still listed here; `CatalogService` drops it once it knows the show's seasons.
+     * next episode is still listed here; a frontend drops it when the show's detail has no resume point.
      */
     suspend fun continueWatching(): List<TitleSummary> = database.query {
-        val hiddenAt = ContinueHiddenTable.selectAll()
-            .associate { (it[ContinueHiddenTable.type] to it[ContinueHiddenTable.tmdbId]) to it[ContinueHiddenTable.hiddenAt] }
+        val hiddenAt = ContinueHiddenTable.selectAll().associate { row ->
+            (row[ContinueHiddenTable.type] to row[ContinueHiddenTable.tmdbId]) to row[ContinueHiddenTable.hiddenAt]
+        }
         ProgressTable.selectAll()
             .orderBy(ProgressTable.updatedAt, SortOrder.DESC)
             .distinctBy { it[ProgressTable.type] to it[ProgressTable.tmdbId] }
@@ -164,8 +167,9 @@ class ProgressStore(private val database: Database) {
     ): ResumePoint? {
         val rows = database.query { titleProgress(type, tmdbId) }
         val latest = rows.maxByOrNull { it[ProgressTable.updatedAt] } ?: return null
+        // Specials are not a place in the story.
         val furthestWatched = rows
-            .filter { it[ProgressTable.watched] && it[ProgressTable.season] > 0 } // specials are not a place in the story
+            .filter { it[ProgressTable.watched] && it[ProgressTable.season] > 0 }
             .maxWithOrNull(compareBy({ it[ProgressTable.season] }, { it[ProgressTable.episode] }))
         val latestIsAhead = furthestWatched == null || latest.isAfter(furthestWatched)
         if (!latest[ProgressTable.watched] && (type == MediaType.MOVIE || latestIsAhead)) {

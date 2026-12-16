@@ -108,7 +108,8 @@ internal val SECTIONS = listOf(
     ),
     SettingsSection(
         title = "Languages",
-        description = "Audio also picks releases dubbed in it. Subtitles show whenever the audio is in another language.",
+        description = "Audio also picks releases dubbed in it. Subtitles show whenever the audio is in another " +
+            "language.",
         fields = listOf(
             Field(
                 name = "NZBCAST_LANGUAGE",

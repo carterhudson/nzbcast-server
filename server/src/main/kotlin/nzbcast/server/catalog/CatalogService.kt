@@ -172,11 +172,11 @@ internal fun TmdbDetail.toTitleDetail(
     imdbId = externalIds?.imdbId,
     // A handful of votes says little, so TMDB's score shows only past that.
     ratings = ratings.copy(tmdbPercent = if (voteCount >= MIN_TMDB_VOTES) (voteAverage * 10).roundToInt() else null),
-    // Season 0 is TMDB's "Specials"; list it last rather than first.
     similar = recommendations
         ?.toSummaries(endpointType = type)
         .orEmpty()
         .take(MAX_SIMILAR),
+    // Season 0 is TMDB's "Specials"; list it last rather than first.
     seasons = seasons.sortedBy { if (it.seasonNumber == 0) Int.MAX_VALUE else it.seasonNumber }
         .map {
             SeasonSummary(
