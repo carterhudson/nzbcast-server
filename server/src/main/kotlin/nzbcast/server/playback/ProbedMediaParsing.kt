@@ -36,5 +36,6 @@ private fun JsonObject.toTrack(): MediaTrack = MediaTrack(
     index = this["index"]?.jsonPrimitive?.intOrNull ?: 0,
     codec = text("codec_name").orEmpty(),
     language = this["tags"]?.jsonObject?.text("language"),
+    title = this["tags"]?.jsonObject?.text("title"),
     forced = this["disposition"]?.jsonObject?.get("forced")?.jsonPrimitive?.intOrNull == 1,
 )
