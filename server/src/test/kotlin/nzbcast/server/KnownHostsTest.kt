@@ -23,6 +23,10 @@ class KnownHostsTest {
             module(
                 dependencies = org.koin.dsl.module {},
                 settings = settings,
+                access = Access(
+                    password = null,
+                    secret = ByteArray(32),
+                ),
             )
         }
         suspend fun statusFor(host: String) = client.get("/health") { header(HttpHeaders.Host, host) }.status

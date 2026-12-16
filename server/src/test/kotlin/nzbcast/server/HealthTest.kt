@@ -15,6 +15,10 @@ class HealthTest {
             module(
                 dependencies = org.koin.dsl.module {},
                 settings = settings,
+                access = Access(
+                    password = null,
+                    secret = ByteArray(32),
+                ),
             )
         }
         assertEquals(

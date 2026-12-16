@@ -54,22 +54,35 @@ fun runNzbcast(frontend: Route.(NzbCore) -> Unit) {
     val settings = Settings.fromEnvironment()
     val logs = LogBuffer(settings.libraryFile.resolveSibling("server.log"))
     captureOutput(logs)
+    val access = Access(
+        password = settings.password,
+        secret = readOrCreateSecret(settings.libraryFile.resolveSibling("secret.key")),
+    )
     embeddedServer(
         factory = CIO,
         port = SERVER_PORT,
     ) {
         module(
             dependencies = module {
-                includes(appModule(settings))
+                includes(
+                    appModule(
+                        settings = settings,
+                        access = access,
+                    ),
+                )
                 single { logs }
             },
             settings = settings,
+            access = access,
             frontend = frontend,
         )
     }.start(wait = true)
 }
 
-fun appModule(settings: Settings) = module {
+fun appModule(
+    settings: Settings,
+    access: Access,
+) = module {
     single { TmdbClient(TmdbClient.httpClient(settings.tmdbReadToken)) }
     single { LibraryDatabase.open(settings.libraryFile) }
     single { ProgressStore(get()) }
@@ -153,7 +166,7 @@ fun appModule(settings: Settings) = module {
             playback = get(),
             streams = get(),
             mediaProbe = get(),
-            access = Access(settings.password),
+            access = access,
         )
     }
 }
@@ -161,6 +174,7 @@ fun appModule(settings: Settings) = module {
 fun Application.module(
     dependencies: Module,
     settings: Settings,
+    access: Access,
     frontend: Route.(NzbCore) -> Unit = {},
 ) {
     install(Koin) { modules(dependencies) }
@@ -171,7 +185,7 @@ fun Application.module(
     routing {
         // "unconfigured" sends the TV to its Settings screen on start.
         get("/health") { call.respondText(if (settings.missing.isEmpty()) "ok" else "unconfigured") }
-        passwordRequired(Access(settings.password)) {
+        passwordRequired(access) {
             settingsRoutes(settings)
             getKoin().getOrNull<LogBuffer>()?.let { logRoutes(it) }
         }

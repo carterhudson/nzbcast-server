@@ -1,16 +1,28 @@
 package nzbcast.server
 
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.attribute.PosixFilePermissions
 import java.security.MessageDigest
+import java.security.SecureRandom
 import java.util.Base64
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
+import kotlin.io.path.deleteIfExists
+import kotlin.io.path.exists
+import kotlin.io.path.fileSize
+import kotlin.io.path.readBytes
+import kotlin.io.path.writeBytes
 
 /**
  * Who may use the server: anyone when [password] is null, as before passwords existed; otherwise whoever knows it.
- * A signed-in app gets a token derived from the password, so nothing is stored: a restart keeps apps signed in, and a
- * new password signs them all out.
+ * A signed-in app gets a token signed with this install's [secret], so nothing is stored: a restart keeps apps signed
+ * in, a new password signs them all out, and a token cannot be made from the password alone.
  */
-class Access(private val password: String?) {
+class Access(
+    private val password: String?,
+    private val secret: ByteArray,
+) {
     /** A token for an app that gave the right password; null when it is wrong. Any password works when none is set. */
     fun signIn(password: String): String? = when {
         this.password == null -> tokenFor("")
@@ -31,8 +43,8 @@ class Access(private val password: String?) {
 
     private fun tokenFor(password: String): String {
         val mac = Mac.getInstance(TOKEN_ALGORITHM)
-        mac.init(SecretKeySpec("nzbcast-token:$password".toByteArray(), TOKEN_ALGORITHM))
-        return mac.doFinal("nzbcast".toByteArray()).toHexString()
+        mac.init(SecretKeySpec(secret, TOKEN_ALGORITHM))
+        return mac.doFinal("nzbcast-token:$password".toByteArray()).toHexString()
     }
 
     /** Compared in constant time, so the time a wrong guess takes says nothing about how close it was. */
@@ -42,4 +54,21 @@ class Access(private val password: String?) {
     private companion object {
         const val TOKEN_ALGORITHM = "HmacSHA256"
     }
+}
+
+private const val SECRET_BYTES = 32
+
+/**
+ * This install's secret for signing tokens, from [file]; a new random one, saved readable by the server's user only,
+ * when there is none yet.
+ */
+fun readOrCreateSecret(file: Path): ByteArray {
+    if (file.exists() && file.fileSize() >= SECRET_BYTES) return file.readBytes()
+    // A file cut short, as by a crash while writing it, is replaced.
+    file.deleteIfExists()
+    Files.createDirectories(file.parent)
+    Files.createFile(file, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
+    val secret = ByteArray(SECRET_BYTES).also(SecureRandom()::nextBytes)
+    file.writeBytes(secret)
+    return secret
 }

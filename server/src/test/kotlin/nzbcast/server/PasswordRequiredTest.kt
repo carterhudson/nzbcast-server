@@ -21,6 +21,10 @@ class PasswordRequiredTest {
                     single { LogBuffer(file = createTempDirectory().resolve("server.log")) }
                 },
                 settings = settings,
+                access = Access(
+                    password = settings.password,
+                    secret = ByteArray(32),
+                ),
             )
         }
         assertEquals(
