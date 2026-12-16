@@ -289,11 +289,7 @@ private fun FlowContent.field(
             field.secret -> passwordInput(name = field.name) {
                 id = field.name
                 attributes["autocomplete"] = "off"
-                placeholder = when {
-                    value.isBlank() -> "Not set"
-                    field.name.endsWith("_PASS") -> "Set. Leave blank to keep it."
-                    else -> "...${value.keyEnding()}"
-                }
+                placeholder = if (value.isBlank()) "Not set" else "Set. Leave blank to keep it."
             }
             field.choices.isNotEmpty() -> select {
                 id = field.name
@@ -322,9 +318,6 @@ private fun FlowContent.indexerStatus(status: IndexerStatus) {
         is IndexerStatus.Failed -> p("status failed") { +"Indexer check failed: ${status.reason}" }
     }
 }
-
-/** The end of a saved key, shown so the viewer can tell which key it is. Passwords never show one. */
-private fun String.keyEnding(): String = trim().takeLast(4)
 
 /** The TV's Canopy palette, so the form looks like the app that links to it. */
 internal const val SETTINGS_STYLE = """
