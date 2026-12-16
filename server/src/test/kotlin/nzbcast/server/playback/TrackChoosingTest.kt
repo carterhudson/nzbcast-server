@@ -17,7 +17,9 @@ class TrackChoosingTest {
     ) = ProbedMedia(
         container = "matroska,webm",
         video = MediaTrack(index = 0, codec = "h264"),
-        audio = audio.mapIndexed { index, language -> MediaTrack(index = 1 + index, codec = "aac", language = language) },
+        audio = audio.mapIndexed { index, language ->
+            MediaTrack(index = 1 + index, codec = "aac", language = language)
+        },
         durationSeconds = 1440.0,
         subtitles = subtitles.mapIndexed { index, [language, forced] ->
             MediaTrack(index = 10 + index, codec = "ass", language = language, forced = forced)

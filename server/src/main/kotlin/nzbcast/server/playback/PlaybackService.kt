@@ -68,7 +68,8 @@ class PlaybackService(
         val candidates = when (val chosen = request.sourceId) {
             null -> {
                 val preferred = ranked.firstOrNull { it.id == request.preferredSourceId && !it.previouslyFailed }
-                (listOfNotNull(preferred) + ranked.filterNot { it.previouslyFailed || it == preferred }).take(MAX_ATTEMPTS)
+                val others = ranked.filterNot { it.previouslyFailed || it == preferred }
+                (listOfNotNull(preferred) + others).take(MAX_ATTEMPTS)
             }
             else -> listOfNotNull(ranked.firstOrNull { it.id == chosen })
         }

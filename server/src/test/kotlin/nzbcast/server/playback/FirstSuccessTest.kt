@@ -33,7 +33,8 @@ class FirstSuccessTest {
         assertEquals("e" to "stream-e", winner)
         assertEquals(listOf("a", "b", "c", "d", "e", "f", "g"), started)
         assertEquals(listOf("a", "b", "c", "d"), failed)
-        assertEquals(15_000, currentTime) // a, b, c died at 5 s and d, e, f took their places; d died at 10 s and g started; e was ready at 15 s
+        // a, b, c died at 5 s and d, e, f took their places; d died at 10 s and g started; e was ready at 15 s.
+        assertEquals(15_000, currentTime)
     }
 
     @Test

@@ -35,7 +35,8 @@ private val MKV_HEVC_EAC3 = """
     {"index": 2, "codec_name": "eac3", "codec_type": "audio", "tags": {"language": "eng"}},
     {"index": 3, "codec_name": "ac3", "codec_type": "audio", "tags": {"language": "jpn"}},
     {"index": 4, "codec_name": "subrip", "codec_type": "subtitle", "tags": {"language": "eng", "title": "SDH"}},
-    {"index": 5, "codec_name": "ass", "codec_type": "subtitle", "disposition": {"forced": 1}, "tags": {"language": "eng"}}
+    {"index": 5, "codec_name": "ass", "codec_type": "subtitle", "disposition": {"forced": 1},
+     "tags": {"language": "eng"}}
   ],
   "format": {"format_name": "matroska,webm", "duration": "7265.300000"}
 }

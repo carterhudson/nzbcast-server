@@ -5,10 +5,10 @@ import nzbcast.api.ProbedMedia
 import nzbcast.api.TrackChoice
 
 /**
- * The tracks to start [media] on: audio in [audioCodes] (any, when empty), and full subtitles in [subtitleCodes] when the audio is in
- * another language or [subtitlesAlways]; otherwise forced subtitles (signs), if any. Null when the audio is missing,
- * or full subtitles are needed for another language and missing. Untagged tracks count as a match, so a good release
- * with lazy tags still plays.
+ * The tracks to start [media] on: audio in [audioCodes] (any, when empty), and full subtitles in [subtitleCodes]
+ * when the audio is in another language or [subtitlesAlways]; otherwise forced subtitles (signs), if any. Null when
+ * the audio is missing, or full subtitles are needed for another language and missing. Untagged tracks count as a
+ * match, so a good release with lazy tags still plays.
  */
 internal fun chooseTracks(
     media: ProbedMedia,
