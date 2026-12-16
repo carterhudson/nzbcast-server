@@ -3,8 +3,8 @@ package nzbcast.shared
 import kotlinx.serialization.Serializable
 
 /**
- * The server's settings as the app edits them. [indexers] holds at least the first one; a null [subtitleLanguage]
- * follows [audioLanguage]. Saving them restarts the server.
+ * The server's settings as the app edits them. [indexers] holds at least the first one. A blank [audioLanguage] plays
+ * each title's original language; a null [subtitleLanguage] is English. Saving them restarts the server.
  */
 @Serializable
 data class ServerSettings(

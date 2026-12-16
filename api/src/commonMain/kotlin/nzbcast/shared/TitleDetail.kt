@@ -20,7 +20,7 @@ data class TitleDetail(
     val resume: ResumePoint? = null,
     /** A finished movie, or a show with every regular-season episode watched. */
     val watched: Boolean = false,
-    /** Japanese animation: plays with Japanese audio and English subtitles. */
+    /** Japanese animation. */
     val anime: Boolean = false,
     /** "More like this": TMDB's recommendations for the title. */
     val similar: List<TitleSummary> = emptyList(),

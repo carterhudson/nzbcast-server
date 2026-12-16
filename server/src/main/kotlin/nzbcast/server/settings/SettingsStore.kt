@@ -67,7 +67,7 @@ internal fun serverSettings(values: Map<String, String>): ServerSettings {
                 number = number,
             )
         },
-        audioLanguage = Language.fromCode(values["NZBCAST_LANGUAGE"]).code,
+        audioLanguage = Language.audioSetting(values["NZBCAST_LANGUAGE"])?.code.orEmpty(),
         subtitleLanguage = values["NZBCAST_SUBTITLE_LANGUAGE"]?.takeIf { it.isNotBlank() },
         subtitlesAlways = values["NZBCAST_SUBTITLES"]?.trim() == "always",
     )
@@ -124,7 +124,7 @@ internal fun environment(
             account = block,
         )
     }
-    put("NZBCAST_LANGUAGE", settings.audioLanguage)
+    put("NZBCAST_LANGUAGE", settings.audioLanguage.takeIf { it.isNotBlank() })
     put("NZBCAST_SUBTITLE_LANGUAGE", settings.subtitleLanguage)
     put("NZBCAST_SUBTITLES", "always".takeIf { settings.subtitlesAlways })
 

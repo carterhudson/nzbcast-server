@@ -22,6 +22,7 @@ internal fun parseProbedMedia(json: String): ProbedMedia? {
         video = video.toTrack(),
         audio = streams.filter { it.text("codec_type") == "audio" }.map { it.toTrack() },
         durationSeconds = format.text("duration")?.toDoubleOrNull() ?: 0.0,
+        subtitles = streams.filter { it.text("codec_type") == "subtitle" }.map { it.toTrack() },
     )
 }
 
@@ -35,4 +36,5 @@ private fun JsonObject.toTrack(): MediaTrack = MediaTrack(
     index = this["index"]?.jsonPrimitive?.intOrNull ?: 0,
     codec = text("codec_name").orEmpty(),
     language = this["tags"]?.jsonObject?.text("language"),
+    forced = this["disposition"]?.jsonObject?.get("forced")?.jsonPrimitive?.intOrNull == 1,
 )

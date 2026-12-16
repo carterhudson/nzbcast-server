@@ -32,6 +32,7 @@ class SourceParsingTest {
             failedIds = setOf("hd-failed"),
             now = now,
             language = Language.ENGLISH,
+            untaggedFits = true,
         )
 
         assertEquals(
@@ -57,6 +58,7 @@ class SourceParsingTest {
             failedIds = emptySet(),
             now = now,
             language = Language.ENGLISH,
+            untaggedFits = true,
         )
 
         assertEquals(
@@ -78,10 +80,32 @@ class SourceParsingTest {
             failedIds = emptySet(),
             now = now,
             language = Language.FRENCH,
+            untaggedFits = false,
         )
 
         assertEquals(
             expected = listOf("french", "multi", "untagged"),
+            actual = ranked.map { it.id },
+        )
+    }
+
+    @Test
+    fun `an original language releases never name drops every dub and keeps untagged first`() {
+        val ranked = rankSources(
+            items = listOf(
+                item(guid = "french", title = "Tokyo.Revengers.S01E01.FR.HDTV-720p.AAC.2.0.x264-2B1C", daysOld = 1),
+                item(guid = "vostfr", title = "Tokyo.Revengers.S01E01.VOSTFR.1080p.WEB.H264", daysOld = 1),
+                item(guid = "dual", title = "Tokyo.Revengers.S01E01.DUAL.1080p.WEB.H264", daysOld = 1),
+                item(guid = "untagged", title = "[SubsPlease] Tokyo Revengers - 01 (1080p)", daysOld = 300),
+            ),
+            failedIds = emptySet(),
+            now = now,
+            language = null,
+            untaggedFits = true,
+        )
+
+        assertEquals(
+            expected = listOf("untagged", "dual"),
             actual = ranked.map { it.id },
         )
     }

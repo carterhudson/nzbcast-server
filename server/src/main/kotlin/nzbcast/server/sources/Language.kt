@@ -1,8 +1,12 @@
 package nzbcast.server.sources
 
+import java.util.Locale
+import java.util.MissingResourceException
+
 /**
- * The language to watch in, from the NZBCAST_LANGUAGE setting. It decides which releases are kept and ranked
- * first, and which audio and subtitle tracks mpv picks ([trackCodes]: ISO 639-1 and 639-2, as files tag tracks).
+ * A language to watch or read in, from the NZBCAST_LANGUAGE and NZBCAST_SUBTITLE_LANGUAGE settings. It decides which
+ * releases are kept and ranked first, and which tracks play ([trackCodes]: ISO 639-1 and 639-2, as files tag tracks).
+ * These are the languages releases name; a title's original language may be any other.
  */
 enum class Language(
     val label: String,
@@ -91,5 +95,26 @@ enum class Language(
 
             return entries.firstOrNull { it.code == wanted } ?: ENGLISH
         }
+
+        /** The Audio setting: null, when it is blank, plays each title in its original language. */
+        fun audioSetting(code: String?): Language? = code?.takeIf { it.isNotBlank() }?.let(::fromCode)
     }
+}
+
+// ISO 639-2 has two codes for these languages, and files use either; Locale knows only the second.
+private val BIBLIOGRAPHIC_CODES = mapOf(
+    "zh" to "chi", "el" to "gre", "fa" to "per", "ro" to "rum", "sk" to "slo", "is" to "ice", "sq" to "alb",
+    "hy" to "arm", "eu" to "baq", "my" to "bur", "ka" to "geo", "mk" to "mac", "mi" to "mao", "ms" to "may",
+    "bo" to "tib", "cy" to "wel",
+)
+
+/** How files tag tracks in the language TMDB calls [code] (ISO 639-1, such as "ko"): "ko" and "kor". */
+fun trackCodes(code: String): List<String> {
+    Language.entries.firstOrNull { it.code == code }?.let { return it.trackCodes }
+    val threeLetter = try {
+        Locale.forLanguageTag(code).isO3Language
+    } catch (_: MissingResourceException) {
+        null
+    }
+    return listOfNotNull(code, threeLetter?.takeIf { it.isNotEmpty() }, BIBLIOGRAPHIC_CODES[code]).distinct()
 }

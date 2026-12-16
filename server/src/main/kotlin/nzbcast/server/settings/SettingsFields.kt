@@ -108,20 +108,20 @@ internal val SECTIONS = listOf(
     ),
     SettingsSection(
         title = "Languages",
-        description = "Audio also picks releases dubbed in it. Anime always plays in Japanese, with subtitles.",
+        description = "Audio also picks releases dubbed in it. Subtitles show whenever the audio is in another language.",
         fields = listOf(
             Field(
                 name = "NZBCAST_LANGUAGE",
                 label = "Audio",
                 secret = false,
-                choices = Language.entries.map { it.code to it.label },
+                choices = listOf("" to "Original language") + Language.entries.map { it.code to it.label },
                 columns = 3,
             ),
             Field(
                 name = "NZBCAST_SUBTITLE_LANGUAGE",
                 label = "Subtitles in",
                 secret = false,
-                choices = listOf("" to "Same as audio") + Language.entries.map { it.code to it.label },
+                choices = Language.entries.map { it.code to it.label },
                 columns = 3,
             ),
             Field(
@@ -129,7 +129,7 @@ internal val SECTIONS = listOf(
                 label = "Show subtitles",
                 secret = false,
                 choices = listOf(
-                    "" to "For signs and other languages",
+                    "" to "When the audio is in another language",
                     "always" to "Always",
                 ),
             ),

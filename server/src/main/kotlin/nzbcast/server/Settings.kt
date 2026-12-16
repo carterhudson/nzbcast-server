@@ -51,17 +51,11 @@ data class Settings(
                         apiKey = environment["NEWZNAB_${number}_API_KEY"].orEmpty().trim(),
                     )
                 },
-                languages = Language.fromCode(environment["NZBCAST_LANGUAGE"]).let { audio ->
-                    LanguagePreferences(
-                        audio = audio,
-                        // Blank follows the audio language.
-                        subtitles = environment["NZBCAST_SUBTITLE_LANGUAGE"]
-                            ?.takeIf { it.isNotBlank() }
-                            ?.let(Language::fromCode)
-                            ?: audio,
-                        subtitlesAlways = environment["NZBCAST_SUBTITLES"]?.trim() == "always",
-                    )
-                },
+                languages = LanguagePreferences(
+                    audio = Language.audioSetting(environment["NZBCAST_LANGUAGE"]),
+                    subtitles = Language.fromCode(environment["NZBCAST_SUBTITLE_LANGUAGE"]),
+                    subtitlesAlways = environment["NZBCAST_SUBTITLES"]?.trim() == "always",
+                ),
                 usenet = NntpServer(
                     host = required("USENET_HOST").trim(),
                     port = environment["USENET_PORT"]?.trim()?.toIntOrNull() ?: 563,

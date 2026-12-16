@@ -4,6 +4,7 @@ import nzbcast.shared.EpisodeSummary
 import nzbcast.shared.MediaType
 import nzbcast.shared.PlayRequest
 import nzbcast.shared.PlayResult
+import nzbcast.shared.PlayTarget
 import nzbcast.shared.ProgressReport
 import nzbcast.shared.SeriesWatchedChange
 import nzbcast.shared.TitleDetail
@@ -67,6 +68,15 @@ interface NzbCore {
 
     /** The tracks and length of a stream, read with ffprobe once per stream; null when it holds no video. */
     suspend fun probe(streamId: String): ProbedMedia?
+
+    /**
+     * The audio and subtitle tracks to start [media] on, by the language settings and [target]'s original language;
+     * null when the release lacks them, so another release should be tried.
+     */
+    suspend fun chooseTracks(
+        target: PlayTarget,
+        media: ProbedMedia,
+    ): TrackChoice?
 
     /** The server path that serves the stream with HTTP ranges, such as /stream/{id}. */
     fun streamPath(streamId: String): String

@@ -1,5 +1,8 @@
 package nzbcast.server.playback
 
+import nzbcast.api.ProbedMedia
+import nzbcast.api.TrackChoice
+import nzbcast.shared.PlayTarget
 import nzbcast.server.sources.LanguagePreferences
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.cancelChildren
@@ -84,12 +87,13 @@ class PlaybackService(
             val [source, streamUrl] = playing
             println("Playing ${source.releaseName}")
             unavailable.clear(request.target)
+            val audioCodes = languages.audioCodes(sources.originalLanguage(request.target))
             return PlayResult.Started(
                 streamUrl = streamUrl,
                 source = source,
-                languageCodes = languages.audio.trackCodes,
+                languageCodes = audioCodes,
                 subtitleCodes = languages.subtitles.trackCodes,
-                subtitlesAlways = languages.subtitlesAlways,
+                subtitlesAlways = languages.subtitlesAlways || audioCodes.none { it in languages.subtitles.trackCodes },
             )
         }
         val failure = playFailure(
@@ -103,6 +107,17 @@ class PlaybackService(
         }
         return PlayResult.Failed(failure)
     }
+
+    /** See [nzbcast.api.NzbCore.chooseTracks]. */
+    suspend fun chooseTracks(
+        target: PlayTarget,
+        media: ProbedMedia,
+    ): TrackChoice? = chooseTracks(
+        media = media,
+        audioCodes = languages.audioCodes(sources.originalLanguage(target)),
+        subtitleCodes = languages.subtitles.trackCodes,
+        subtitlesAlways = languages.subtitlesAlways,
+    )
 
     /**
      * Only a release that will never play (missing articles, packed so it cannot stream) is marked failed. An

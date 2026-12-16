@@ -21,7 +21,8 @@ class SourceService(
     private val tmdb: TmdbClient,
     /** Searched together, their results merged; see [mergeResults]. */
     private val indexers: List<NewznabClient>,
-    private val language: Language,
+    /** The Audio setting; null plays each title in its original language. */
+    private val language: Language?,
     private val failedReleases: FailedReleaseStore,
 ) {
     // Filled by each listing, which every play and the source picker start with, so it need not survive a restart.
@@ -34,12 +35,15 @@ class SourceService(
         val items = cachedSearch(target)
             ?: return Outcome.Unavailable(service = "TMDB", reason = "No IMDb or TVDB id for this title")
         items.forEach { itemsById[it.guid] = it }
+        val original = originalLanguage(target)
         Outcome.Ok(
             rankSources(
                 items = items,
                 failedIds = failedReleases.all(),
                 now = ZonedDateTime.now(),
-                language = language,
+                language = language ?: Language.entries.firstOrNull { it.code == original },
+                // Untagged releases carry the original audio, and English is the usual untagged dub.
+                untaggedFits = language == null || language == Language.ENGLISH || language.code == original,
             ),
         )
     } catch (exception: CancellationException) {
@@ -111,6 +115,12 @@ class SourceService(
         }
     }
 
+    /** TMDB's ISO 639-1 code for the language [target] was made in, such as "ja". */
+    suspend fun originalLanguage(target: PlayTarget): String? = when (target) {
+        is PlayTarget.Movie -> tmdb.movie(target.tmdbId).originalLanguage
+        is PlayTarget.Episode -> tmdb.show(target.tmdbId).originalLanguage
+    }
+
     fun item(sourceId: String): NewznabItem? = itemsById[sourceId]
 
     /** The link carries its own indexer's key, so any client can fetch it. */
@@ -179,15 +189,17 @@ private fun resolutionRank(resolution: Int?) = when (resolution) {
 }
 
 /**
- * Drops releases dubbed into a language other than [language] and orders the rest best first: not previously failed,
- * in [language] only, then multi-language, then untagged; preferred resolution; then newest, since older posts are
- * likelier to have lost articles to takedowns.
+ * Drops releases dubbed into a language other than [language] (null: one release names never mark, so any dub) and
+ * orders the rest best first: not previously failed, in [language] only, untagged too when [untaggedFits], then
+ * multi-language, then other untagged; preferred resolution; then newest, since older posts are likelier to have lost
+ * articles to takedowns.
  */
 internal fun rankSources(
     items: List<NewznabItem>,
     failedIds: Set<String>,
     now: ZonedDateTime,
-    language: Language,
+    language: Language?,
+    untaggedFits: Boolean,
 ): List<Source> = items
     .filterNot { NOT_ONE_VIDEO.containsMatchIn(it.title) }
     .filterNot {
@@ -213,6 +225,7 @@ internal fun rankSources(
                 languageRank(
                     title = it.releaseName,
                     language = language,
+                    untaggedFits = untaggedFits,
                 )
             }
             .thenBy { resolutionRank(it.resolution) }
@@ -221,21 +234,22 @@ internal fun rankSources(
 
 private fun isDubbed(
     title: String,
-    language: Language,
+    language: Language?,
 ): Boolean {
     val foreign = UNLISTED_FOREIGN.containsMatchIn(title) ||
         Language.entries.any { it != language && it.releaseTag.containsMatchIn(title) }
 
-    return foreign && !language.releaseTag.containsMatchIn(title) && !MULTI_LANGUAGE.containsMatchIn(title)
+    return foreign && language?.releaseTag?.containsMatchIn(title) != true && !MULTI_LANGUAGE.containsMatchIn(title)
 }
 
-/** 0 for a release in [language] only, 1 for multi-language, 2 for an untagged one, likely the original language. */
+/** 0 for a release in [language] only (or untagged, when [untaggedFits]), 1 for multi-language, 2 for untagged. */
 private fun languageRank(
     title: String,
-    language: Language,
+    language: Language?,
+    untaggedFits: Boolean,
 ) = when {
     MULTI_LANGUAGE.containsMatchIn(title) -> 1
-    language.releaseTag.containsMatchIn(title) -> 0
-    language == Language.ENGLISH -> 0 // untagged releases are usually English
+    language?.releaseTag?.containsMatchIn(title) == true -> 0
+    untaggedFits -> 0
     else -> 2
 }

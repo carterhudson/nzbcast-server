@@ -4,6 +4,8 @@ import io.github.carterhudson.usenet.ktor.StreamRegistry
 import nzbcast.api.NzbCore
 import nzbcast.api.Outcome
 import nzbcast.api.ProbedMedia
+import nzbcast.shared.PlayTarget
+import nzbcast.api.TrackChoice
 import nzbcast.server.catalog.CatalogService
 import nzbcast.server.library.MyListStore
 import nzbcast.server.library.ProgressStore
@@ -86,6 +88,14 @@ class ServerCore(
     override fun isStreaming(streamId: String): Boolean = streams.get(streamId) != null
 
     override suspend fun probe(streamId: String): ProbedMedia? = mediaProbe.media(streamId)
+
+    override suspend fun chooseTracks(
+        target: PlayTarget,
+        media: ProbedMedia,
+    ): TrackChoice? = playback.chooseTracks(
+        target = target,
+        media = media,
+    )
 
     override fun streamPath(streamId: String): String = "/stream/$streamId"
 }

@@ -7,4 +7,5 @@ data class ProbedMedia(
     val video: MediaTrack,
     val audio: List<MediaTrack>,
     val durationSeconds: Double,
+    val subtitles: List<MediaTrack> = emptyList(),
 )

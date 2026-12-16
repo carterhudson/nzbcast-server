@@ -14,7 +14,7 @@ sealed interface PlayResult {
         val languageCodes: List<String> = listOf("en", "eng"),
         /** The subtitle language's track codes, for mpv's slang. */
         val subtitleCodes: List<String> = languageCodes,
-        /** Subtitles on for everything, not only forced ones (anime has them on regardless). */
+        /** Full subtitles on, not only forced ones. */
         val subtitlesAlways: Boolean = false,
     ) : PlayResult
 
