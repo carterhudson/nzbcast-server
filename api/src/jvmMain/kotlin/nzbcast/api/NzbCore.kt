@@ -83,9 +83,10 @@ interface NzbCore {
 
     /**
      * A token for an app that gave the server's password, to send with later requests; null when the password is
-     * wrong. Any password works when none is set. Streams need no token: their paths are unguessable.
+     * wrong, after a pause that slows guessing. Any password works when none is set. Streams need no token: their
+     * paths are unguessable.
      */
-    fun signIn(password: String): String?
+    suspend fun signIn(password: String): String?
 
     /** True when no password is set, or [token] came from [signIn] with the current password. */
     fun isSignedIn(token: String?): Boolean

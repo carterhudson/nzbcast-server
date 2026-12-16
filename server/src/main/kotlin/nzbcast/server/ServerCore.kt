@@ -31,7 +31,7 @@ class ServerCore(
     private val mediaProbe: MediaProbe,
     private val access: Access,
 ) : NzbCore {
-    override fun signIn(password: String): String? = access.signIn(password)
+    override suspend fun signIn(password: String): String? = access.signIn(password)
 
     override fun isSignedIn(token: String?): Boolean = access.isSignedIn(token)
 

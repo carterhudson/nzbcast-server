@@ -13,6 +13,10 @@ import kotlin.io.path.exists
 import kotlin.io.path.fileSize
 import kotlin.io.path.readBytes
 import kotlin.io.path.writeBytes
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Who may use the server: anyone when [password] is null, as before passwords existed; otherwise whoever knows it.
@@ -23,10 +27,13 @@ class Access(
     private val password: String?,
     private val secret: ByteArray,
 ) {
+    // ponytail: one lock for everyone, so a guesser also slows other sign-ins; per address if that hurts.
+    private val guesses = Mutex()
+
     /** A token for an app that gave the right password; null when it is wrong. Any password works when none is set. */
-    fun signIn(password: String): String? = when {
+    suspend fun signIn(password: String): String? = when {
         this.password == null -> tokenFor("")
-        password.matches(this.password) -> tokenFor(this.password)
+        isRight(password) -> tokenFor(this.password)
         else -> null
     }
 
@@ -34,11 +41,21 @@ class Access(
     fun isSignedIn(token: String?): Boolean = password == null || token?.matches(tokenFor(password)) == true
 
     /** True when no password is set, or an `Authorization: Basic ...` header [header] carries it; any user name. */
-    fun acceptsBasicLogin(header: String?): Boolean {
+    suspend fun acceptsBasicLogin(header: String?): Boolean {
         if (password == null) return true
         val encoded = header?.removePrefix("Basic ")?.takeIf { it != header } ?: return false
         val credentials = runCatching { Base64.getDecoder().decode(encoded.trim()).decodeToString() }.getOrNull()
-        return credentials?.substringAfter(':', missingDelimiterValue = "")?.matches(password) == true
+        return isRight(credentials?.substringAfter(':', missingDelimiterValue = "") ?: return false)
+    }
+
+    /**
+     * Whether [guess] is the password. A wrong one holds the lock for [WRONG_GUESS_DELAY], so guesses go one at a
+     * time, at most one a second, however many come at once.
+     */
+    private suspend fun isRight(guess: String): Boolean = guesses.withLock {
+        val right = password != null && guess.matches(password)
+        if (!right) delay(WRONG_GUESS_DELAY)
+        right
     }
 
     private fun tokenFor(password: String): String {
@@ -53,6 +70,7 @@ class Access(
 
     private companion object {
         const val TOKEN_ALGORITHM = "HmacSHA256"
+        val WRONG_GUESS_DELAY = 1.seconds
     }
 }
 

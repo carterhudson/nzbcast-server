@@ -1,5 +1,9 @@
 package nzbcast.server
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runTest
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermissions
 import java.util.Base64
@@ -17,26 +21,26 @@ class AccessTest {
     private val access = access("secret")
 
     @Test
-    fun `the right password signs in and its token is accepted`() {
+    fun `the right password signs in and its token is accepted`() = runTest {
         val token = assertNotNull(access.signIn("secret"))
         assertTrue(access.isSignedIn(token))
     }
 
     @Test
-    fun `a wrong password or token is refused`() {
+    fun `a wrong password or token is refused`() = runTest {
         assertNull(access.signIn("guess"))
         assertFalse(access.isSignedIn("guess"))
         assertFalse(access.isSignedIn(null))
     }
 
     @Test
-    fun `a new password signs out tokens from the old one`() {
+    fun `a new password signs out tokens from the old one`() = runTest {
         val token = access("old").signIn("old")
         assertFalse(access("new").isSignedIn(token))
     }
 
     @Test
-    fun `without a password everyone gets in`() {
+    fun `without a password everyone gets in`() = runTest {
         val open = access(null)
         assertNotNull(open.signIn("anything"))
         assertTrue(open.isSignedIn(null))
@@ -44,7 +48,7 @@ class AccessTest {
     }
 
     @Test
-    fun `a basic login takes any user name with the password`() {
+    fun `a basic login takes any user name with the password`() = runTest {
         assertTrue(access.acceptsBasicLogin(basic("anyone:secret")))
         assertTrue(access.acceptsBasicLogin(basic(":secret")))
         assertFalse(access.acceptsBasicLogin(basic("anyone:guess")))
@@ -54,12 +58,19 @@ class AccessTest {
     }
 
     @Test
-    fun `tokens survive a restart`() {
+    fun `tokens survive a restart`() = runTest {
         assertEquals(access("secret").signIn("secret"), access.signIn("secret"))
     }
 
     @Test
-    fun `a token from another install with the same password is refused`() {
+    fun `wrong guesses made at once are answered one a second`() = runTest {
+        val answers = List(3) { async { access.signIn("guess") } }.awaitAll()
+        assertEquals(listOf(null, null, null), answers)
+        assertEquals(3_000, currentTime)
+    }
+
+    @Test
+    fun `a token from another install with the same password is refused`() = runTest {
         val token = access.signIn("secret")
         val otherInstall = Access(
             password = "secret",
@@ -69,7 +80,7 @@ class AccessTest {
     }
 
     @Test
-    fun `the secret is made readable by its owner only and read back after a restart`() {
+    fun `the secret is made readable by its owner only and read back after a restart`() = runTest {
         val file = createTempDirectory().resolve("data/secret.key")
         val first = readOrCreateSecret(file)
         assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(file)))
