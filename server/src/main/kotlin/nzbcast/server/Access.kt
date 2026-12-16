@@ -19,9 +19,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Who may use the server: anyone when [password] is null, as before passwords existed; otherwise whoever knows it.
- * A signed-in app gets a token signed with this install's [secret], so nothing is stored: a restart keeps apps signed
- * in, a new password signs them all out, and a token cannot be made from the password alone.
+ * Who may use the server: whoever knows [password]. Until one is set (null) nobody may, and the settings page asks
+ * for one. A signed-in app gets a token signed with this install's [secret], so nothing is stored: a restart keeps
+ * apps signed in, a new password signs them all out, and a token cannot be made from the password alone.
  */
 class Access(
     private val password: String?,
@@ -30,19 +30,23 @@ class Access(
     // ponytail: one lock for everyone, so a guesser also slows other sign-ins; per address if that hurts.
     private val guesses = Mutex()
 
-    /** A token for an app that gave the right password; null when it is wrong. Any password works when none is set. */
-    suspend fun signIn(password: String): String? = when {
-        this.password == null -> tokenFor("")
-        isRight(password) -> tokenFor(this.password)
-        else -> null
+    val isPasswordSet: Boolean get() = password != null
+
+    /** A token for an app that gave the right password; null when it is wrong or none is set yet. */
+    suspend fun signIn(password: String): String? {
+        val current = this.password ?: return null
+        return if (isRight(password)) tokenFor(current) else null
     }
 
-    /** True when no password is set, or [token] came from [signIn] with the current password. */
-    fun isSignedIn(token: String?): Boolean = password == null || token?.matches(tokenFor(password)) == true
+    /** True when [token] came from [signIn] with the current password. */
+    fun isSignedIn(token: String?): Boolean {
+        val current = password ?: return false
+        return token?.matches(tokenFor(current)) == true
+    }
 
-    /** True when no password is set, or an `Authorization: Basic ...` header [header] carries it; any user name. */
+    /** True when an `Authorization: Basic ...` header [header] carries the password; any user name. */
     suspend fun acceptsBasicLogin(header: String?): Boolean {
-        if (password == null) return true
+        if (password == null) return false
         val encoded = header?.removePrefix("Basic ")?.takeIf { it != header } ?: return false
         val credentials = runCatching { Base64.getDecoder().decode(encoded.trim()).decodeToString() }.getOrNull()
         return isRight(credentials?.substringAfter(':', missingDelimiterValue = "") ?: return false)

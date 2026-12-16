@@ -7,6 +7,8 @@ import nzbcast.server.logs.captureOutput
 import nzbcast.server.logs.logRoutes
 import nzbcast.server.logs.reportFailures
 import nzbcast.api.NzbCore
+import nzbcast.server.settings.passwordSetupRoutes
+import nzbcast.server.settings.restartSoon
 import nzbcast.server.settings.settingsRoutes
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
@@ -185,8 +187,15 @@ fun Application.module(
     routing {
         // "unconfigured" sends the TV to its Settings screen on start.
         get("/health") { call.respondText(if (settings.missing.isEmpty()) "ok" else "unconfigured") }
+        // First run: until a password is set, the settings page asks only for one and the logs wait for it.
+        if (!access.isPasswordSet) {
+            passwordSetupRoutes(
+                environmentFile = settings.environmentFile,
+                restart = ::restartSoon,
+            )
+        }
         passwordRequired(access) {
-            settingsRoutes(settings)
+            if (access.isPasswordSet) settingsRoutes(settings)
             getKoin().getOrNull<LogBuffer>()?.let { logRoutes(it) }
         }
         getKoin()

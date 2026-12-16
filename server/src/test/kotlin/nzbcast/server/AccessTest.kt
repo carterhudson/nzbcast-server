@@ -40,11 +40,13 @@ class AccessTest {
     }
 
     @Test
-    fun `without a password everyone gets in`() = runTest {
-        val open = access(null)
-        assertNotNull(open.signIn("anything"))
-        assertTrue(open.isSignedIn(null))
-        assertTrue(open.acceptsBasicLogin(null))
+    fun `until a password is set nobody gets in`() = runTest {
+        val unset = access(null)
+        assertNull(unset.signIn(""))
+        assertFalse(unset.isSignedIn(null))
+        assertFalse(unset.isSignedIn(access(null).signIn("anything")))
+        assertFalse(unset.acceptsBasicLogin(null))
+        assertFalse(unset.acceptsBasicLogin(basic("anyone:")))
     }
 
     @Test

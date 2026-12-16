@@ -26,7 +26,7 @@ data class Settings(
      * servers in other regions, where different takedown laws may have left the article in place.
      */
     val usenetBlocks: List<NntpServer>,
-    /** NZBCAST_PASSWORD: asked for by the server's pages and by apps signing in; null leaves the server open. */
+    /** NZBCAST_PASSWORD: asked for by the server's pages and by apps signing in; null until the first run sets it. */
     val password: String?,
     /**
      * NZBCAST_HOSTNAMES: more names the server answers to besides its addresses, localhost and the machine's name,

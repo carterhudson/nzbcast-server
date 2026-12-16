@@ -47,7 +47,7 @@ USENET_CONNECTIONS=20      # optional, default 20
 USENET_BLOCK_1_HOST=...    # optional block account, asked for articles the provider is missing; also _PORT,
                            # _USER, _PASS and _CONNECTIONS. Number more of them _2, _3 and so on.
 OMDB_API_KEY=...           # optional
-NZBCAST_PASSWORD=...       # optional; apps, the settings page and the logs ask for it
+NZBCAST_PASSWORD=...       # set on first run; apps, the settings page and the logs ask for it
 NZBCAST_LANGUAGE=en        # optional, audio language; leave it out for each title's original language
 NZBCAST_HOSTNAMES=...      # optional, more names the server answers to, comma-separated (see below)
 ```
@@ -57,9 +57,10 @@ Watch progress, My List and failed releases are stored in `/var/lib/nzbcast/libr
 
 ## Keep it at home
 
-Out of the box, NzbCast has no password. Anyone who can reach it can browse, play, change your settings, read the
-logs, and stream on your Usenet account. Set a password on the settings page (`NZBCAST_PASSWORD` in server.env) and
-frontends that support it, like NzbCast for Jellyfin, will ask for it when they sign in. The settings page and logs ask for it too, with any user name.
+NzbCast asks for a password before anything else. On first run the settings page has only a password form, and
+nothing else works until it is set: not the other settings, not the logs, and no app can sign in. After that the
+settings page and the logs ask for it, with any user name, and so do frontends like NzbCast for Jellyfin when they
+sign in. Forgot it? Delete `NZBCAST_PASSWORD` from server.env and restart the server to set a new one.
 
 Even with a password, keep it on your home network and don't forward its port to the internet. It speaks plain HTTP,
 so that password crosses the network unencrypted. If you want it away from home, put it behind a VPN like Tailscale

@@ -49,14 +49,14 @@ internal val NEW_BLOCK_FIELDS = usenetAccount(
 internal val SECTIONS = listOf(
     SettingsSection(
         title = "Password",
-        description = "Optional. Without one, anyone on your network can use the server and change these settings.",
+        description = "Asked for by this page, the logs and apps signing in, with any user name.",
         fields = listOf(
             Field(
                 name = "NZBCAST_PASSWORD",
                 label = "Password",
                 secret = true,
-                hint = "Asked for by this page, the logs and apps signing in, with any user name. Blank keeps the " +
-                    "current one; to remove it, delete NZBCAST_PASSWORD from server.env.",
+                hint = "Blank keeps the current one. Forgot it? Delete NZBCAST_PASSWORD from server.env and restart " +
+                    "the server to set a new one.",
             ),
         ),
     ),

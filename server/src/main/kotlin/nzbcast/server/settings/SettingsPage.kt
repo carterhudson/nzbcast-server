@@ -140,7 +140,7 @@ private suspend fun indexerStatus(
 }
 
 /** Exits a moment after the response leaves; systemd (Restart=always) starts the server with the new values. */
-private fun restartSoon() {
+internal fun restartSoon() {
     CoroutineScope(Dispatchers.Default).launch {
         delay(1.seconds)
         exitProcess(0)
@@ -327,7 +327,7 @@ private fun FlowContent.indexerStatus(status: IndexerStatus) {
 private fun String.keyEnding(): String = trim().takeLast(4)
 
 /** The TV's Canopy palette, so the form looks like the app that links to it. */
-private const val SETTINGS_STYLE = """
+internal const val SETTINGS_STYLE = """
     :root { --ground: #1f2e25; --raised: #2b3b31; --field: #18241d; --line: #3d5044; --accent: #e0b45e;
             --text: #f2ebdd; --muted: #a9b5a0; }
     * { box-sizing: border-box; }

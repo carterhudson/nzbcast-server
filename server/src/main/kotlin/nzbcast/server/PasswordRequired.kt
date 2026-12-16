@@ -6,14 +6,15 @@ import io.ktor.server.application.createRouteScopedPlugin
 import io.ktor.server.application.install
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
+import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.RouteSelector
 import io.ktor.server.routing.RouteSelectorEvaluation
 import io.ktor.server.routing.RoutingResolveContext
 
 /**
- * The routes [build] adds ask the browser for the password (an HTTP Basic login, any user name) when one is set.
- * Other routes are untouched.
+ * The routes [build] adds ask the browser for the password (an HTTP Basic login, any user name), and refuse
+ * everyone until one is set. Other routes are untouched.
  */
 fun Route.passwordRequired(
     access: Access,
@@ -23,6 +24,12 @@ fun Route.passwordRequired(
     gated.install(
         createRouteScopedPlugin("PasswordRequired") {
             onCall { call ->
+                if (!access.isPasswordSet) {
+                    return@onCall call.respondText(
+                        text = "Set a password on the settings page first.",
+                        status = HttpStatusCode.Forbidden,
+                    )
+                }
                 if (access.acceptsBasicLogin(call.request.headers[HttpHeaders.Authorization])) return@onCall
                 call.response.header(HttpHeaders.WWWAuthenticate, "Basic realm=\"NzbCast\", charset=\"UTF-8\"")
                 call.respond(HttpStatusCode.Unauthorized)
