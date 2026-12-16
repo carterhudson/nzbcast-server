@@ -31,7 +31,9 @@ internal fun namesEpisode(
     val seasonal = SEASON_EPISODE.findAll(title).any { match ->
         val [releaseSeason, releaseEpisode] = match.destructured
         val number = releaseEpisode.toInt()
-        number == absolute || (releaseSeason.toInt() == season && number == episode)
+        // An absolute number in any season ("S22E1100"), unless it is also the episode's number in its season: then
+        // S02E18 is another season's 18th episode, not this one.
+        (number == absolute && absolute != episode) || (releaseSeason.toInt() == season && number == episode)
     }
     return seasonal || DASH_NUMBER.findAll(title).any { it.groupValues[1].toInt() == absolute }
 }
