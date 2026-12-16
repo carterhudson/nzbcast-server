@@ -1,6 +1,7 @@
 package nzbcast.server.playback
 
 import io.github.carterhudson.usenet.ktor.StreamRegistry
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -12,6 +13,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import nzbcast.api.ProbedMedia
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.seconds
 
@@ -29,16 +31,11 @@ class MediaProbe(
     /** One probe per stream, shared by every request for it: a seek must not wait for ffprobe again. */
     private val probes = ConcurrentHashMap<String, Deferred<ProbedMedia?>>()
 
-    /** Null for an id the server never handed out, or a release ffprobe finds no video in. */
+    /** Null for an id the server never handed out, a release ffprobe finds no video in, or ffprobe failing. */
     suspend fun media(id: String): ProbedMedia? {
         if (streams.get(id) == null) return null
         val url = "$streamBaseUrl/stream/$id"
-        val probing = probes.computeIfAbsent(id) { scope.async { probe(url) } }
-        val media = probing.await()
-        if (media == null) {
-            val _ = probes.remove(id, probing) // let a later request try again
-        }
-        return media
+        return probes.sharedResult(key = id) { scope.async { probe(url) } }
     }
 
     private suspend fun probe(url: String): ProbedMedia? = withContext(ioDispatcher) {
@@ -57,4 +54,29 @@ class MediaProbe(
             process.destroyForcibly()
         }
     }
+}
+
+/**
+ * What [start] gives for [key], shared by every caller while it runs and kept once it is not null. A null or failed
+ * result is forgotten, so a later call tries again. An [IOException] (ffprobe missing or killed) gives null.
+ */
+internal suspend fun <T : Any> ConcurrentHashMap<String, Deferred<T?>>.sharedResult(
+    key: String,
+    start: () -> Deferred<T?>,
+): T? {
+    val running = computeIfAbsent(key) { start() }
+    val result = try {
+        running.await()
+    } catch (exception: CancellationException) {
+        throw exception
+    } catch (exception: Exception) {
+        val _ = remove(key, running)
+        if (exception !is IOException) throw exception
+        println("ffprobe failed: ${exception.message}")
+        null
+    }
+    if (result == null) {
+        val _ = remove(key, running)
+    }
+    return result
 }
