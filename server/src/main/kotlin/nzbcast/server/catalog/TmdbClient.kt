@@ -33,6 +33,10 @@ class TmdbClient(private val http: HttpClient) {
 
     suspend fun show(id: Int): TmdbDetail = http.get("tv/$id") { detailExtras() }.body()
 
+    suspend fun episodeGroups(showId: Int): TmdbEpisodeGroups = http.get("tv/$showId/episode_groups").body()
+
+    suspend fun episodeGroup(id: String): TmdbEpisodeGroup = http.get("tv/episode_group/$id").body()
+
     companion object {
         fun httpClient(
             readToken: String,

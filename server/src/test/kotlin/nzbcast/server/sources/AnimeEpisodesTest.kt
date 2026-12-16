@@ -2,7 +2,10 @@ package nzbcast.server.sources
 
 import nzbcast.server.catalog.TmdbDetail
 import nzbcast.server.catalog.TmdbSeason
+import nzbcast.server.catalog.TmdbEpisodeGroup
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -14,6 +17,43 @@ class AnimeEpisodesTest {
         episode = 208,
         absolute = 1100,
     )
+
+    // Tokyo Revengers: TMDB's one season of 63, split as releases are into 24 and then 13.
+    private val seasons = TmdbEpisodeGroup(
+        id = "g",
+        name = "Seasons",
+        type = 6,
+        groups = listOf(1 to 1..24, 2 to 25..37).map { [order, episodes] ->
+            TmdbEpisodeGroup.Season(
+                order = order,
+                episodes = episodes.mapIndexed { position, episode ->
+                    TmdbEpisodeGroup.Episode(
+                        order = position,
+                        seasonNumber = 1,
+                        episodeNumber = episode,
+                    )
+                },
+            )
+        },
+    )
+
+    @Test
+    fun `an episode TMDB keeps in one long season gets the season releases use`() {
+        assertEquals(2 to 1, seasons.releaseNumber(season = 1, episode = 25))
+        assertEquals(2 to 13, seasons.releaseNumber(season = 1, episode = 37))
+        assertNull(seasons.releaseNumber(season = 1, episode = 18))
+        assertNull(seasons.releaseNumber(season = 1, episode = 60))
+    }
+
+    @Test
+    fun `the release ordering is a TV group, else a production group of seasons`() {
+        val arcs = seasons.copy(name = "Story Arcs", type = 5)
+        val tv = seasons.copy(name = "Aired", type = 7)
+
+        assertEquals("Seasons", listOf(arcs, seasons).releaseOrdering()?.name)
+        assertEquals("Aired", listOf(seasons, tv).releaseOrdering()?.name)
+        assertNull(listOf(arcs).releaseOrdering())
+    }
 
     @Test
     fun `an absolute number that is also the season's episode number names no other season`() {

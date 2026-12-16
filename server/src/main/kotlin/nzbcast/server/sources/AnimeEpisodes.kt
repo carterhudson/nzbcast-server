@@ -1,6 +1,10 @@
 package nzbcast.server.sources
 
 import nzbcast.server.catalog.TmdbDetail
+import nzbcast.server.catalog.TmdbEpisodeGroup
+
+private const val PRODUCTION_GROUP = 6
+private const val TV_GROUP = 7
 
 /** S01E08, and S22E1100 where the episode is already absolute. */
 private val SEASON_EPISODE = Regex("""(?i)\bS(\d{1,2})E(\d{1,4})\b""")
@@ -37,3 +41,21 @@ internal fun namesEpisode(
     }
     return seasonal || DASH_NUMBER.findAll(title).any { it.groupValues[1].toInt() == absolute }
 }
+
+/** The ordering releases number seasons by: a TV group, else a production group called seasons. */
+internal fun List<TmdbEpisodeGroup>.releaseOrdering(): TmdbEpisodeGroup? = firstOrNull { it.type == TV_GROUP }
+    ?: firstOrNull { it.type == PRODUCTION_GROUP && it.name.contains("season", ignoreCase = true) }
+
+/**
+ * Where TMDB's [season] and [episode] fall in this ordering, as (season, episode): Tokyo Revengers' S01E25 is S02E01.
+ * Null when the ordering leaves the episode out or numbers it the same.
+ */
+internal fun TmdbEpisodeGroup.releaseNumber(
+    season: Int,
+    episode: Int,
+): Pair<Int, Int>? = groups.firstNotNullOfOrNull { group ->
+    val position = group.episodes
+        .sortedBy { it.order }
+        .indexOfFirst { it.seasonNumber == season && it.episodeNumber == episode }
+    (group.order to position + 1).takeIf { position >= 0 }
+}?.takeIf { it != (season to episode) }

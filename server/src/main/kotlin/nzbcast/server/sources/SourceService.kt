@@ -64,6 +64,8 @@ class SourceService(
     private suspend fun animeByAbsoluteNumber(
         show: TmdbDetail,
         target: PlayTarget.Episode,
+        /** The episode's number in the seasons releases use, when TMDB numbers it otherwise. */
+        release: Pair<Int, Int>?,
     ): List<NewznabItem> {
         if (!show.isAnime || target.season < 1) return emptyList()
         val absolute = show.absoluteEpisode(
@@ -77,8 +79,36 @@ class SourceService(
                     season = target.season,
                     episode = target.episode,
                     absolute = absolute,
+                ) || release != null && namesEpisode(
+                    title = it.title,
+                    season = release.first,
+                    episode = release.second,
+                    absolute = 0, // the absolute number was matched above, against TMDB's numbering
                 )
             }
+    }
+
+    /**
+     * For anime TMDB keeps in one long season, where [target] falls in the seasons releases use, from the show's
+     * episode groups (Tokyo Revengers' S01E25 is S02E01). Null for other shows, or when TMDB cannot say.
+     */
+    private suspend fun animeReleaseNumber(
+        show: TmdbDetail,
+        target: PlayTarget.Episode,
+    ): Pair<Int, Int>? {
+        if (!show.isAnime || target.season < 1) return null
+        return try {
+            val ordering = tmdb.episodeGroups(target.tmdbId).results.releaseOrdering() ?: return null
+            tmdb.episodeGroup(ordering.id).releaseNumber(
+                season = target.season,
+                episode = target.episode,
+            )
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: Exception) {
+            println("TMDB episode groups failed for ${show.name}: ${exception.message}")
+            null
+        }
     }
 
     /**
@@ -104,14 +134,18 @@ class SourceService(
             val show = tmdb.show(target.tmdbId)
             val tvdbId = show.externalIds?.tvdbId
                 ?: return null
-            val bySeason = fromAll {
-                it.episode(
-                    tvdbId = tvdbId,
-                    season = target.season,
-                    episode = target.episode,
-                )
+            val release = animeReleaseNumber(show, target)
+            val numbers = listOf(target.season to target.episode) + listOfNotNull(release)
+            val bySeason = numbers.flatMap { [season, episode] ->
+                fromAll {
+                    it.episode(
+                        tvdbId = tvdbId,
+                        season = season,
+                        episode = episode,
+                    )
+                }
             }
-            (bySeason + animeByAbsoluteNumber(show, target)).distinctBy { it.title.lowercase() }
+            (bySeason + animeByAbsoluteNumber(show, target, release)).distinctBy { it.title.lowercase() }
         }
     }
 
