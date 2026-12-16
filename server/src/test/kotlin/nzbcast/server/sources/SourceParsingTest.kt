@@ -137,6 +137,26 @@ class SourceParsingTest {
     }
 
     @Test
+    fun `subtitle languages are not read as dubs`() {
+        val ranked = rankSources(
+            items = listOf(
+                item(guid = "erai", title = "[Erai-raws] Show - 01 [1080p][ENG][POR-BR][SPA][ITA][RUS]"),
+                item(guid = "eng-sub", title = "Show.S01E01.1080p.WEB.Eng.Sub"),
+                item(guid = "english-subs", title = "Show S01E01 1080p WEB English-Subs"),
+            ),
+            failedIds = emptySet(),
+            now = now,
+            language = null,
+            untaggedFits = true,
+        )
+
+        assertEquals(
+            expected = listOf("erai", "eng-sub", "english-subs"),
+            actual = ranked.map { it.id },
+        )
+    }
+
+    @Test
     fun `Newznab results parse`() {
         val xml = """
             <?xml version="1.0" encoding="UTF-8"?>

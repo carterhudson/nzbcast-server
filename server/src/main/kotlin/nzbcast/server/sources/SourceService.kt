@@ -211,6 +211,9 @@ private val NOT_ONE_VIDEO =
 // A box set's years, "1999-2003", which come where one film's year would.
 private val YEAR_RANGE = Regex("""\b(19|20)\d{2}-(19|20)\d{2}\b""")
 
+// Subtitle languages, which say nothing of the audio: "[ENG][POR-BR][SPA]", "Eng Sub", "English-Subs".
+private val SUBTITLE_LANGUAGES = Regex("""(?i)(\[[a-z]{2,3}(-[a-z]{2})?]){2,}|\b[a-z]+[ ._-]?subs?\b""")
+
 // Where a release name's tags start: after its year or its season and episode.
 private val TITLE_END = Regex("""(?i)\b((19|20)\d{2}|S\d{1,2}(E\d{1,4})?)\b""")
 
@@ -223,11 +226,14 @@ private val MULTI_LANGUAGE = Regex("""(?i)\b(MULTi|DUAL)\b""")
 
 /**
  * The part of a release name where tags go, after the title, so a title's own words are not read as tags: The Italian
- * Job is not Italian. A name with no year or season, as fansubs are, is all tags.
+ * Job is not Italian. A name with no year or season, as fansubs are, is all tags. Subtitle languages are left out.
  */
-internal fun releaseTags(title: String): String = TITLE_END.find(title)
-    ?.let { title.substring(it.range.last + 1) }
-    ?: title
+internal fun releaseTags(title: String): String {
+    val tags = TITLE_END.find(title)
+        ?.let { title.substring(it.range.last + 1) }
+        ?: title
+    return tags.replace(SUBTITLE_LANGUAGES, " ")
+}
 
 /** 1080p first: it streams reliably. Then 4K, then 720p, then unknown. */
 private fun resolutionRank(resolution: Int?) = when (resolution) {
