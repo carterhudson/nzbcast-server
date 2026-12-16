@@ -114,6 +114,29 @@ class SourceParsingTest {
     }
 
     @Test
+    fun `words in a title are not read as tags`() {
+        val ranked = rankSources(
+            items = listOf(
+                item(guid = "italian-job", title = "The.Italian.Job.2003.1080p.BluRay.x264"),
+                item(guid = "french-dispatch", title = "The.French.Dispatch.2021.1080p.WEB-DL"),
+                item(guid = "trilogy", title = "Trilogy.of.Terror.1975.1080p.BluRay"),
+                item(guid = "collection", title = "The.Collection.S01E01.1080p.WEB"),
+                item(guid = "dub", title = "The.Italian.Job.2003.iTALiAN.1080p.BluRay"),
+                item(guid = "box-set", title = "The.Matrix.Trilogy.1999-2003.1080p.BluRay"),
+            ),
+            failedIds = emptySet(),
+            now = now,
+            language = Language.ENGLISH,
+            untaggedFits = true,
+        )
+
+        assertEquals(
+            expected = listOf("italian-job", "french-dispatch", "trilogy", "collection"),
+            actual = ranked.map { it.id },
+        )
+    }
+
+    @Test
     fun `Newznab results parse`() {
         val xml = """
             <?xml version="1.0" encoding="UTF-8"?>
