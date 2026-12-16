@@ -118,7 +118,7 @@ private fun HTML.signInPage(
                 section {
                     if (wrong) p("status failed") { +"Wrong password." }
                     div("fields") {
-                        label("span3") {
+                        label {
                             htmlFor = USER_NAME
                             span("label") { +"User name" }
                             textInput(name = USER_NAME) {
@@ -127,7 +127,7 @@ private fun HTML.signInPage(
                                 attributes["autocomplete"] = "username"
                             }
                         }
-                        label("span3") {
+                        label {
                             htmlFor = PASSWORD
                             span("label") { +"Password" }
                             passwordInput(name = PASSWORD) {

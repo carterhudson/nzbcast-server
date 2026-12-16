@@ -122,7 +122,7 @@ private fun HTML.passwordSetupPage(
                     problem?.let { p("status failed") { +it } }
                     div("fields") {
                         // Not read: it's there so a password manager saves a whole login for the sign-in page.
-                        label("span3") {
+                        label {
                             htmlFor = "username"
                             span("label") { +"User name" }
                             textInput(name = "username") {
@@ -151,7 +151,7 @@ private fun FlowContent.passwordField(
     name: String,
     label: String,
 ) {
-    label("span3") {
+    label {
         htmlFor = name
         span("label") { +label }
         passwordInput(name = name) {
