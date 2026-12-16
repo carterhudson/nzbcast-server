@@ -53,7 +53,10 @@ data class Settings(
                 },
                 languages = LanguagePreferences(
                     audio = Language.audioSetting(environment["NZBCAST_LANGUAGE"]),
-                    subtitles = Language.fromCode(environment["NZBCAST_SUBTITLE_LANGUAGE"]),
+                    subtitles = Language.subtitleSetting(
+                        code = environment["NZBCAST_SUBTITLE_LANGUAGE"],
+                        audio = Language.audioSetting(environment["NZBCAST_LANGUAGE"]),
+                    ),
                     subtitlesAlways = environment["NZBCAST_SUBTITLES"]?.trim() == "always",
                 ),
                 usenet = NntpServer(

@@ -16,6 +16,31 @@ class LanguagePreferencesTest {
     }
 
     @Test
+    fun `a blank Subtitles setting follows a chosen audio language`() {
+        assertEquals(
+            expected = Language.FRENCH,
+            actual = Language.subtitleSetting(
+                code = "",
+                audio = Language.FRENCH,
+            ),
+        )
+        assertEquals(
+            expected = Language.ENGLISH,
+            actual = Language.subtitleSetting(
+                code = null,
+                audio = null,
+            ),
+        )
+        assertEquals(
+            expected = Language.GERMAN,
+            actual = Language.subtitleSetting(
+                code = "de",
+                audio = Language.FRENCH,
+            ),
+        )
+    }
+
+    @Test
     fun `original audio uses the title's language, even one releases never name`() {
         val preferences = LanguagePreferences(
             audio = null,

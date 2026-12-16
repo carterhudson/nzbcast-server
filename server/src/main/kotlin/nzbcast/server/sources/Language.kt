@@ -98,6 +98,15 @@ enum class Language(
 
         /** The Audio setting: null, when it is blank, plays each title in its original language. */
         fun audioSetting(code: String?): Language? = code?.takeIf { it.isNotBlank() }?.let(::fromCode)
+
+        /**
+         * The Subtitles setting: when it is blank, the [audio] setting's language, so a dub plays without needing
+         * subtitles in another language; English when both are blank.
+         */
+        fun subtitleSetting(
+            code: String?,
+            audio: Language?,
+        ): Language = code?.takeIf { it.isNotBlank() }?.let(::fromCode) ?: audio ?: ENGLISH
     }
 }
 
