@@ -29,29 +29,31 @@ class SourceService(
     private val itemsById = ConcurrentHashMap<String, NewznabItem>()
 
     // ponytail: never pruned; one entry per title or episode looked at, small for a household.
-    private val searchCache = ConcurrentHashMap<PlayTarget, Pair<Instant, List<NewznabItem>>>()
+    private val searchCache = ConcurrentHashMap<PlayTarget, Search>()
 
-    suspend fun sources(target: PlayTarget): Outcome<List<Source>> = try {
-        val items = cachedSearch(target)
-            ?: return Outcome.Unavailable(service = "TMDB", reason = "No IMDb or TVDB id for this title")
-        items.forEach { itemsById[it.guid] = it }
-        val original = originalLanguage(target)
-        Outcome.Ok(
+    /** An indexer search for a title or episode, with TMDB's code for the language it was made in. */
+    private class Search(
+        val searchedAt: Instant,
+        val items: List<NewznabItem>,
+        val originalLanguage: String?,
+    )
+
+    suspend fun sources(target: PlayTarget): Outcome<List<Source>> {
+        val search = when (val outcome = cachedSearch(target)) {
+            is Outcome.Ok -> outcome.value
+            is Outcome.Unavailable -> return outcome
+        }
+        search.items.forEach { itemsById[it.guid] = it }
+        val original = search.originalLanguage
+        return Outcome.Ok(
             rankSources(
-                items = items,
+                items = search.items,
                 failedIds = failedReleases.all(),
                 now = ZonedDateTime.now(),
                 language = language ?: Language.entries.firstOrNull { it.code == original },
                 // Untagged releases carry the original audio, and English is the usual untagged dub.
                 untaggedFits = language == null || language == Language.ENGLISH || language.code == original,
             ),
-        )
-    } catch (exception: CancellationException) {
-        throw exception
-    } catch (exception: Exception) {
-        Outcome.Unavailable(
-            service = "Indexer",
-            reason = exception.message ?: exception::class.simpleName.orEmpty(),
         )
     }
 
@@ -117,25 +119,67 @@ class SourceService(
      * The indexer's results for [target], reused for [SEARCH_CACHE_TTL]: the TV searches ahead when a title or
      * episode gets focus, so pressing Play skips the indexer. Ranking is redone each time, as failures change it.
      */
-    private suspend fun cachedSearch(target: PlayTarget): List<NewznabItem>? {
+    private suspend fun cachedSearch(target: PlayTarget): Outcome<Search> {
         searchCache[target]
-            ?.takeIf { [searchedAt, _] -> Duration.between(searchedAt, Instant.now()) < SEARCH_CACHE_TTL }
-            ?.let { [_, items] -> return items }
-        val items = search(target) ?: return null
-        searchCache[target] = Instant.now() to items
-        return items
+            ?.takeIf { Duration.between(it.searchedAt, Instant.now()) < SEARCH_CACHE_TTL }
+            ?.let { return Outcome.Ok(it) }
+        val detail = try {
+            when (target) {
+                is PlayTarget.Movie -> tmdb.movie(target.tmdbId)
+                is PlayTarget.Episode -> tmdb.show(target.tmdbId)
+            }
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: Exception) {
+            return unavailable(
+                service = "TMDB",
+                exception = exception,
+            )
+        }
+        val items = try {
+            search(
+                target = target,
+                detail = detail,
+            )
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: Exception) {
+            return unavailable(
+                service = "Indexer",
+                exception = exception,
+            )
+        }
+        val search = Search(
+            searchedAt = Instant.now(),
+            items = items,
+            originalLanguage = detail.originalLanguage,
+        )
+        searchCache[target] = search
+        return Outcome.Ok(search)
     }
 
-    private suspend fun search(target: PlayTarget): List<NewznabItem>? = when (target) {
+    private fun unavailable(
+        service: String,
+        exception: Exception,
+    ) = Outcome.Unavailable(
+        service = service,
+        reason = exception.message ?: exception::class.simpleName.orEmpty(),
+    )
+
+    /** Releases for [target], whose TMDB [detail] is given; none for a title without an IMDb or TVDB id. */
+    private suspend fun search(
+        target: PlayTarget,
+        detail: TmdbDetail,
+    ): List<NewznabItem> = when (target) {
         is PlayTarget.Movie -> {
-            val imdbId = tmdb.movie(target.tmdbId).externalIds?.imdbId
-                ?: return null
+            val imdbId = detail.externalIds?.imdbId
+                ?: return emptyList()
             fromAll { it.movie(imdbId) }
         }
         is PlayTarget.Episode -> {
-            val show = tmdb.show(target.tmdbId)
+            val show = detail
             val tvdbId = show.externalIds?.tvdbId
-                ?: return null
+                ?: return emptyList()
             val release = animeReleaseNumber(show, target)
             val numbers = listOf(target.season to target.episode) + listOfNotNull(release)
             val bySeason = numbers.flatMap { [season, episode] ->
@@ -151,11 +195,11 @@ class SourceService(
         }
     }
 
-    /** TMDB's ISO 639-1 code for the language [target] was made in, such as "ja". */
-    suspend fun originalLanguage(target: PlayTarget): String? = when (target) {
-        is PlayTarget.Movie -> tmdb.movie(target.tmdbId).originalLanguage
-        is PlayTarget.Episode -> tmdb.show(target.tmdbId).originalLanguage
-    }
+    /**
+     * TMDB's ISO 639-1 code for the language [target] was made in, such as "ja", from its last search: every play
+     * starts with one. Null when it was never searched.
+     */
+    fun originalLanguage(target: PlayTarget): String? = searchCache[target]?.originalLanguage
 
     fun item(sourceId: String): NewznabItem? = itemsById[sourceId]
 
