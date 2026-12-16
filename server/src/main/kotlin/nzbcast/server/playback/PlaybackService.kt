@@ -121,8 +121,8 @@ class PlaybackService(
     )
 
     /**
-     * Only a release that will never play (missing articles, packed so it cannot stream) is marked failed. An
-     * unreachable provider or indexer says nothing about the release, so it stays eligible.
+     * Only a release that will never play (see [DeadReason]) is marked failed. An unreachable provider or indexer
+     * says nothing about the release, so it stays eligible.
      */
     private suspend fun attempt(source: Source): Outcome<String> = try {
         val item = sources.item(source.id) ?: error("Unknown source")

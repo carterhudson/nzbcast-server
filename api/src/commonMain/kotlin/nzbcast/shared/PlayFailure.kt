@@ -12,8 +12,9 @@ sealed interface PlayFailure {
     data object NoReleases : PlayFailure
 
     /**
-     * Every release tried, now or on an earlier attempt, is gone from Usenet or packed so it cannot stream. [left]
-     * releases have not been tried yet; trying again tries those.
+     * No release played, and none failed for want of a service. [dead] releases will never play, found now or on an
+     * earlier attempt: articles missing, no video, packed so it cannot stream, incomplete, or stopped mid-play.
+     * [left] releases were not tried before the time or attempt limit ran out; trying again tries those.
      */
     @Serializable
     @SerialName("nothing-plays")
