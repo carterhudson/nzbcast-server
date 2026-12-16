@@ -1,8 +1,13 @@
 package nzbcast.server.logs
 
+import java.io.ByteArrayOutputStream
+import java.io.PrintStream
+import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
 import java.time.LocalTime
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.exists
+import kotlin.io.path.writeText
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -54,6 +59,40 @@ class LogBufferTest {
             expected = "GET https://indexer.example/api?t=search&apikey=***&q=x password=***",
             actual = logs.after(-1).single().text,
         )
+    }
+
+    @Test
+    fun `quoted tokens and passwords in headers and JSON are hidden`() {
+        val logs = LogBuffer(file = createTempDirectory().resolve("server.log"), clock = noon)
+        logs.add("""Authorization: MediaBrowser Client="Swiftfin", Token="abc123"""")
+        logs.add("""body {"Username":"me","Pw":"two words","HasPassword":true}""")
+        assertEquals(
+            expected = listOf(
+                """Authorization: MediaBrowser Client="Swiftfin", Token="***"""",
+                """body {"Username":"me","Pw":"***","HasPassword":true}""",
+            ),
+            actual = logs.after(-1).map { it.text },
+        )
+    }
+
+    @Test
+    fun `the journal gets each line with its secrets hidden too`() {
+        val journal = ByteArrayOutputStream()
+        val logs = LogBuffer(file = createTempDirectory().resolve("server.log"), clock = noon)
+        PrintStream(LineTee(original = journal, logs = logs), true, Charsets.UTF_8).println("GET /api?apikey=abc123")
+        assertEquals("GET /api?apikey=***\n", journal.toString(Charsets.UTF_8))
+    }
+
+    @Test
+    fun `log files are readable by their owner only`() {
+        val file = createTempDirectory().resolve("server.log")
+        file.writeText("12:00:00\told\n")
+        Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rw-r--r--"))
+        LogBuffer(file = file, clock = noon)
+        assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(file)))
+        val fresh = createTempDirectory().resolve("server.log")
+        LogBuffer(file = fresh, clock = noon).add("new")
+        assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(fresh)))
     }
 
     @Test

@@ -5,6 +5,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
+import java.nio.file.attribute.PosixFilePermissions
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import kotlin.io.path.exists
@@ -27,6 +28,10 @@ class LogBuffer(
 
     init {
         Files.createDirectories(file.parent)
+        // Older servers made these readable by everyone.
+        listOf(rolled(), file)
+            .filter { it.exists() }
+            .forEach { Files.setPosixFilePermissions(it, OWNER_ONLY) }
         listOf(rolled(), file)
             .filter { it.exists() }
             .flatMap { it.readLines() }
@@ -50,7 +55,8 @@ class LogBuffer(
         if (file.exists() && file.fileSize() > maxFileBytes) {
             Files.move(file, rolled(), StandardCopyOption.REPLACE_EXISTING)
         }
-        Files.writeString(file, "$time\t$safe\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND)
+        if (!file.exists()) Files.createFile(file, PosixFilePermissions.asFileAttribute(OWNER_ONLY))
+        Files.writeString(file, "$time\t$safe\n", StandardOpenOption.APPEND)
     }
 
     /**
@@ -90,7 +96,17 @@ class LogBuffer(
 
 private val TIME = DateTimeFormatter.ofPattern("HH:mm:ss")
 
-/** Keys, tokens and passwords that appear in URLs or messages, such as an indexer's ?apikey=. */
-private val SECRET = Regex("(?i)(api_?key|token|pass(word)?)=[^&\\s]+")
+private val OWNER_ONLY = PosixFilePermissions.fromString("rw-------")
 
-private fun String.redacted(): String = replace(SECRET) { "${it.groupValues[1]}=***" }
+private const val SECRET_NAME = "api_?key|token|pass(?:word)?|pw"
+
+/** A quoted secret, as in a client's `Token="..."` header or a JSON body's `"Pw":"..."`. */
+private val QUOTED_SECRET = Regex("""(?i)($SECRET_NAME)(="|"\s*:\s*")[^"]*""")
+
+/** A secret in a URL or a message, such as an indexer's ?apikey=... or USENET_PASS=... */
+private val PLAIN_SECRET = Regex("""(?i)($SECRET_NAME)=[^"&\s]+""")
+
+/** The line with its keys, tokens and passwords hidden. */
+internal fun String.redacted(): String = this
+    .replace(QUOTED_SECRET) { "${it.groupValues[1]}${it.groupValues[2]}***" }
+    .replace(PLAIN_SECRET) { "${it.groupValues[1]}=***" }
