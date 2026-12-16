@@ -104,6 +104,13 @@ class LibraryStoresTest {
     }
 
     @Test
+    fun `playing a watched episode again keeps it watched`() = runTest {
+        watch(season = 1, episode = 1, positionSeconds = 1_000.0)
+        watch(season = 1, episode = 1, positionSeconds = 60.0)
+        assertEquals(mapOf(1 to 1), library.watchedEpisodeCounts(7))
+    }
+
+    @Test
     fun `My List adds and removes`() = runTest {
         myList.add(show)
         assertEquals(listOf(show), myList.all())
