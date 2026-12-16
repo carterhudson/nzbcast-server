@@ -31,9 +31,9 @@ Kotlin 2.5, JVM toolchain 17. Versions live in `gradle/libs.versions.toml`.
   variables, which win. The server reads the file itself, not systemd, so values are taken as written. Missing
   values do not stop the server; `settings/` serves a web form that writes that file.
 - `Access.kt`, `PasswordRequired.kt`, `KnownHosts.kt`: who gets in. A password is required: until one is set, the
-  settings page asks only for it and everything else refuses. App tokens are signed with `secret.key` in the data
-  dir, wrong guesses wait a second each, and requests naming an unknown host (`NZBCAST_HOSTNAMES` adds more) are
-  refused.
+  settings page asks only for it and everything else refuses. Browsers then sign in on `/signin` and keep the token
+  in a cookie; curl can use HTTP Basic. App tokens are signed with `secret.key` in the data dir, wrong guesses wait
+  a second each, and requests naming an unknown host (`NZBCAST_HOSTNAMES` adds more) are refused.
 - `catalog/`: TMDB (metadata, recommendations) and optional OMDb (Rotten Tomatoes) lookups.
 - `sources/`: Newznab search across every configured indexer, merged into one list, release parsing and ranking,
   language preferences.

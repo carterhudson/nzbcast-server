@@ -29,6 +29,7 @@ import kotlinx.html.section
 import kotlinx.html.span
 import kotlinx.html.style
 import kotlinx.html.submitInput
+import kotlinx.html.textInput
 import kotlinx.html.title
 import kotlinx.html.unsafe
 import nzbcast.server.isSameOrigin
@@ -120,6 +121,16 @@ private fun HTML.passwordSetupPage(
                     h2 { +"Password" }
                     problem?.let { p("status failed") { +it } }
                     div("fields") {
+                        // Not read: it's there so a password manager saves a whole login for the sign-in page.
+                        label("span3") {
+                            htmlFor = "username"
+                            span("label") { +"User name" }
+                            textInput(name = "username") {
+                                id = "username"
+                                value = "nzbcast"
+                                attributes["autocomplete"] = "username"
+                            }
+                        }
                         passwordField(
                             name = PASSWORD,
                             label = "Password",

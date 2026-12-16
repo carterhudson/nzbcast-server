@@ -4,17 +4,25 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.createRouteScopedPlugin
 import io.ktor.server.application.install
+import io.ktor.http.encodeURLParameter
+import io.ktor.server.request.uri
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
+import io.ktor.server.response.respondRedirect
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.RouteSelector
 import io.ktor.server.routing.RouteSelectorEvaluation
 import io.ktor.server.routing.RoutingResolveContext
+import nzbcast.server.settings.THEN
+
+/** The cookie the sign-in page sets, holding the token [Access.signIn] gave. */
+const val SESSION_COOKIE = "nzbcast_session"
 
 /**
- * The routes [build] adds ask the browser for the password (an HTTP Basic login, any user name), and refuse
- * everyone until one is set. Other routes are untouched.
+ * The routes [build] adds ask for the password, and refuse everyone until one is set. A browser opening a page is
+ * sent to the sign-in page; anything else, like curl, gets an HTTP Basic login (any user name). Other routes are
+ * untouched.
  */
 fun Route.passwordRequired(
     access: Access,
@@ -30,7 +38,12 @@ fun Route.passwordRequired(
                         status = HttpStatusCode.Forbidden,
                     )
                 }
+                if (access.isSignedIn(call.request.cookies[SESSION_COOKIE])) return@onCall
                 if (access.acceptsBasicLogin(call.request.headers[HttpHeaders.Authorization])) return@onCall
+                val wantsPage = call.request.headers[HttpHeaders.Accept].orEmpty().contains("text/html")
+                if (wantsPage) {
+                    return@onCall call.respondRedirect("/signin?$THEN=${call.request.uri.encodeURLParameter()}")
+                }
                 call.response.header(HttpHeaders.WWWAuthenticate, "Basic realm=\"NzbCast\", charset=\"UTF-8\"")
                 call.respond(HttpStatusCode.Unauthorized)
             }

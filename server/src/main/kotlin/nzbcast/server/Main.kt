@@ -10,6 +10,7 @@ import nzbcast.api.NzbCore
 import nzbcast.server.settings.passwordSetupRoutes
 import nzbcast.server.settings.restartSoon
 import nzbcast.server.settings.settingsRoutes
+import nzbcast.server.settings.signInRoutes
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.application.*
@@ -199,6 +200,7 @@ fun Application.module(
                 restart = ::restartSoon,
             )
         }
+        if (access.isPasswordSet) signInRoutes(access)
         passwordRequired(access) {
             if (access.isPasswordSet) settingsRoutes(settings)
             getKoin().getOrNull<LogBuffer>()?.let { logRoutes(it) }
