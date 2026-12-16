@@ -210,5 +210,6 @@ private fun DeadReason.description(servers: Int): String = when (this) {
     DeadReason.NoVideo -> "No video in the release"
     DeadReason.CompressedRar -> "Compressed RAR"
     DeadReason.EncryptedRar -> "Encrypted RAR"
+    DeadReason.UnknownVolumeOrder -> "RAR volumes numbered out of order"
     is DeadReason.Incomplete -> "Release holds $haveBytes of $needBytes bytes"
 }
