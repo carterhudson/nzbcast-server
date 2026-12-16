@@ -76,11 +76,13 @@ class SourceService(
             .filter {
                 namesEpisode(
                     title = it.title,
+                    showName = show.name.orEmpty(),
                     season = target.season,
                     episode = target.episode,
                     absolute = absolute,
                 ) || release != null && namesEpisode(
                     title = it.title,
+                    showName = show.name.orEmpty(),
                     season = release.first,
                     episode = release.second,
                     absolute = 0, // the absolute number was matched above, against TMDB's numbering

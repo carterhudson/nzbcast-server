@@ -13,6 +13,7 @@ import kotlin.test.assertTrue
 class AnimeEpisodesTest {
     private fun names(title: String) = namesEpisode(
         title = title,
+        showName = "One Piece",
         season = 21,
         episode = 208,
         absolute = 1100,
@@ -59,6 +60,7 @@ class AnimeEpisodesTest {
     fun `an absolute number that is also the season's episode number names no other season`() {
         fun namesFirstSeasonEighteen(title: String) = namesEpisode(
             title = title,
+            showName = "Tokyo Revengers",
             season = 1,
             episode = 18,
             absolute = 18,
@@ -85,6 +87,30 @@ class AnimeEpisodesTest {
         assertFalse(names("One.Piece.S21E1101.1080p"))
         assertFalse(names("One Piece 1100 1080p H.264"))
         assertFalse(names("[Group] One Piece - 1090-1100 [Batch]"))
+    }
+
+    @Test
+    fun `a dash number names no other season or show`() {
+        fun namesFirstSeasonTwelve(title: String) = namesEpisode(
+            title = title,
+            showName = "SPY x FAMILY",
+            season = 1,
+            episode = 12,
+            absolute = 12,
+        )
+
+        assertTrue(namesFirstSeasonTwelve("[SubsPlease] Spy x Family - 12 (1080p) [ABCD1234]"))
+        assertFalse(namesFirstSeasonTwelve("[SubsPlease] Spy x Family S2 - 12 (1080p) [ABCD1234]"))
+        assertFalse(namesFirstSeasonTwelve("[Group] Spy x Family - 12 (S02E12) [1080p]"))
+        assertFalse(
+            namesEpisode(
+                title = "[SubsPlease] Naruto Shippuden - 105 (1080p)",
+                showName = "Naruto",
+                season = 5,
+                episode = 1,
+                absolute = 105,
+            ),
+        )
     }
 
     @Test

@@ -23,24 +23,48 @@ internal fun TmdbDetail.absoluteEpisode(
     .filter { it.seasonNumber in 1 until season }
     .sumOf { it.episodeCount } + episode
 
-/** Whether a release title names this one episode, by season and episode or by its absolute number. */
+/** A fansub's group, "[SubsPlease]", or other words in brackets, "(1080p)". */
+private val BRACKETED = Regex("""\[[^\]]*]|\([^)]*\)""")
+
+private val NOT_A_WORD = Regex("""[^\p{L}\p{N}]+""")
+
+/**
+ * Whether a release title names this one episode, by season and episode or by its absolute number. A number after a
+ * dash counts only when the title has no season and episode and the words before it are [showName]: "Spy x Family S2 -
+ * 12" is another season, "Naruto Shippuden - 105" another show.
+ */
 internal fun namesEpisode(
     title: String,
+    showName: String,
     season: Int,
     episode: Int,
     absolute: Int,
 ): Boolean {
     if (EPISODE_RANGE.containsMatchIn(title)) return false
 
-    val seasonal = SEASON_EPISODE.findAll(title).any { match ->
-        val [releaseSeason, releaseEpisode] = match.destructured
-        val number = releaseEpisode.toInt()
-        // An absolute number in any season ("S22E1100"), unless it is also the episode's number in its season: then
-        // S02E18 is another season's 18th episode, not this one.
-        (number == absolute && absolute != episode) || (releaseSeason.toInt() == season && number == episode)
+    val seasonEpisodes = SEASON_EPISODE.findAll(title).toList()
+    if (seasonEpisodes.isNotEmpty()) {
+        return seasonEpisodes.any { match ->
+            val [releaseSeason, releaseEpisode] = match.destructured
+            val number = releaseEpisode.toInt()
+            // An absolute number in any season ("S22E1100"), unless it is also the episode's number in its season:
+            // then S02E18 is another season's 18th episode, not this one.
+            (number == absolute && absolute != episode) || (releaseSeason.toInt() == season && number == episode)
+        }
     }
-    return seasonal || DASH_NUMBER.findAll(title).any { it.groupValues[1].toInt() == absolute }
+    return DASH_NUMBER.findAll(title).any { match ->
+        match.groupValues[1].toInt() == absolute && words(title.substring(0, match.range.first)) == words(showName)
+    }
 }
+
+/** A name's words in lower case, without brackets or punctuation: "[ASW] Re:Zero" is "re zero". */
+private fun words(name: String): String = name
+    .replace(BRACKETED, " ")
+    .replace("'", "")
+    .lowercase()
+    .split(NOT_A_WORD)
+    .filter { it.isNotEmpty() }
+    .joinToString(" ")
 
 /** The ordering releases number seasons by: a TV group, else a production group called seasons. */
 internal fun List<TmdbEpisodeGroup>.releaseOrdering(): TmdbEpisodeGroup? = firstOrNull { it.type == TV_GROUP }
