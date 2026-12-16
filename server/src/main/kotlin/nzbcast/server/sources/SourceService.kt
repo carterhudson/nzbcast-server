@@ -182,16 +182,21 @@ class SourceService(
                 ?: return emptyList()
             val release = animeReleaseNumber(show, target)
             val numbers = listOf(target.season to target.episode) + listOfNotNull(release)
-            val bySeason = numbers.flatMap { [season, episode] ->
-                fromAll {
-                    it.episode(
-                        tvdbId = tvdbId,
-                        season = season,
-                        episode = episode,
-                    )
+            val bySeason = numbers.map { [season, episode] ->
+                suspend {
+                    fromAll {
+                        it.episode(
+                            tvdbId = tvdbId,
+                            season = season,
+                            episode = episode,
+                        )
+                    }
                 }
             }
-            (bySeason + animeByAbsoluteNumber(show, target, release)).distinctBy { it.title.lowercase() }
+            val byAbsoluteNumber = suspend { animeByAbsoluteNumber(show, target, release) }
+            val rounds = (bySeason + byAbsoluteNumber).runTogether()
+            rounds.forEach { round -> round.exceptionOrNull()?.let { println("Episode search failed: ${it.message}") } }
+            mergeResults(rounds)
         }
     }
 
@@ -213,26 +218,29 @@ class SourceService(
 
     /** [search] run on every indexer at once. One that fails is logged and skipped. */
     private suspend fun fromAll(search: suspend (NewznabClient) -> List<NewznabItem>): List<NewznabItem> {
-        val results = coroutineScope {
-            indexers
-                .map { indexer ->
-                    async {
-                        try {
-                            Result.success(search(indexer))
-                        } catch (exception: CancellationException) {
-                            throw exception
-                        } catch (exception: Exception) {
-                            Result.failure(exception)
-                        }
-                    }
-                }
-                .awaitAll()
-        }
+        val results = indexers
+            .map { indexer -> suspend { search(indexer) } }
+            .runTogether()
         results.forEachIndexed { index, result ->
             result.exceptionOrNull()?.let { println("Indexer ${index + 1} failed: ${it.message}") }
         }
         return mergeResults(results)
     }
+}
+
+/** Runs every search at once, each one's failure kept in its result. */
+private suspend fun <T> List<suspend () -> T>.runTogether(): List<Result<T>> = coroutineScope {
+    map { search ->
+        async {
+            try {
+                Result.success(search())
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                Result.failure(exception)
+            }
+        }
+    }.awaitAll()
 }
 
 /**

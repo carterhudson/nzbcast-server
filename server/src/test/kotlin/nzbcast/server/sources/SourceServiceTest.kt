@@ -73,5 +73,29 @@ class SourceServiceTest {
         )
     }
 
+    @Test
+    fun `a failed anime text search keeps the season search's releases`() = runTest {
+        val show = """
+            {"id":2,"name":"Show","original_language":"ja","genres":[{"id":16,"name":"Animation"}],
+             "external_ids":{"tvdb_id":3},"seasons":[{"season_number":1,"name":"Season 1","episode_count":12}]}
+        """.trimIndent()
+        val service = fakeSourceService { url ->
+            when {
+                url.parameters["t"] == "search" -> null
+                url.isIndexer() -> newznabResults("Show.S01E02.1080p.WEB")
+                url.encodedPath == "/3/tv/2" -> show
+                url.encodedPath == "/3/tv/2/episode_groups" -> """{"results":[]}"""
+                else -> null
+            }
+        }
+
+        assertEquals(
+            expected = listOf("Show.S01E02.1080p.WEB"),
+            actual = assertIs<Outcome.Ok<List<Source>>>(service.sources(PlayTarget.Episode(2, 1, 2)))
+                .value
+                .map { it.releaseName },
+        )
+    }
+
     private fun Url.isIndexer() = encodedPath == "/api"
 }
