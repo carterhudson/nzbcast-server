@@ -105,7 +105,12 @@ fun appModule(
     single {
         CatalogService(
             tmdb = get(),
-            omdb = settings.omdbApiKey?.let { OmdbClient(it) },
+            omdb = settings.omdbApiKey?.let { apiKey ->
+                OmdbClient(
+                    apiKey = apiKey,
+                    http = get(),
+                )
+            },
             progress = get(),
             myList = get(),
             unavailable = get(),
