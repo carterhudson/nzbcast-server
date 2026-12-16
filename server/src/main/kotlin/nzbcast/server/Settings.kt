@@ -28,6 +28,11 @@ data class Settings(
     val usenetBlocks: List<NntpServer>,
     /** NZBCAST_PASSWORD: asked for by the server's pages and by apps signing in; null leaves the server open. */
     val password: String?,
+    /**
+     * NZBCAST_HOSTNAMES: more names the server answers to besides its addresses, localhost and the machine's name,
+     * such as a Tailscale name or a reverse proxy's. Separated by commas or spaces.
+     */
+    val hostNames: List<String>,
     val libraryFile: Path,
     val environmentFile: Path,
     val missing: List<String>,
@@ -77,6 +82,11 @@ data class Settings(
                     )
                 },
                 password = environment["NZBCAST_PASSWORD"]?.takeIf { it.isNotBlank() },
+                hostNames = environment["NZBCAST_HOSTNAMES"]
+                    .orEmpty()
+                    .split(',', ' ')
+                    .map { it.trim().lowercase() }
+                    .filter { it.isNotEmpty() },
                 libraryFile = Path(
                     environment["NZBCAST_DATA_DIR"]
                         ?: "${environment["XDG_DATA_HOME"] ?: "$home/.local/share"}/nzbcast",

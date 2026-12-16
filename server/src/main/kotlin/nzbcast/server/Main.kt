@@ -166,6 +166,7 @@ fun Application.module(
     install(Koin) { modules(dependencies) }
     install(ContentNegotiation) { json() }
     install(WebSockets)
+    knownHostsOnly(settings.hostNames)
     reportFailures()
     routing {
         // "unconfigured" sends the TV to its Settings screen on start.

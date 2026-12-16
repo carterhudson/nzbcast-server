@@ -49,6 +49,7 @@ USENET_BLOCK_1_HOST=...    # optional block account, asked for articles the prov
 OMDB_API_KEY=...           # optional
 NZBCAST_PASSWORD=...       # optional; apps, the settings page and the logs ask for it
 NZBCAST_LANGUAGE=en        # optional, audio language; leave it out for each title's original language
+NZBCAST_HOSTNAMES=...      # optional, more names the server answers to, comma-separated (see below)
 ```
 
 Watch progress, My List and failed releases are stored in `/var/lib/nzbcast/library.db`
@@ -63,6 +64,10 @@ frontends that support it, like NzbCast for Jellyfin, will ask for it when they 
 Even with a password, keep it on your home network and don't forward its port to the internet. It speaks plain HTTP,
 so that password crosses the network unencrypted. If you want it away from home, put it behind a VPN like Tailscale
 or WireGuard. `tailscale serve`, or a reverse proxy like Caddy, gets you HTTPS as well.
+
+The server answers only to its IP addresses, `localhost`, and the machine's name with and without `.local`, so a web
+page can't reach it under a name of its own. To use another name, like a Tailscale or reverse proxy name, list it in
+`NZBCAST_HOSTNAMES`.
 
 ## Disclaimer
 
