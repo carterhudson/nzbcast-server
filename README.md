@@ -50,11 +50,14 @@ USENET_BLOCK_1_HOST=...    # optional block account, asked for articles the prov
 OMDB_API_KEY=...           # optional
 NZBCAST_PASSWORD=...       # set on first run; apps, the settings page and the logs ask for it
 NZBCAST_LANGUAGE=en        # optional, audio language; leave it out for each title's original language
+NZBCAST_SUBTITLE_LANGUAGE=en  # optional, subtitle language, default English
+NZBCAST_SUBTITLES=always   # optional; leave it out to show subtitles only when the audio is in another language
 NZBCAST_HOSTNAMES=...      # optional, more names the server answers to, comma-separated (see below)
 ```
 
 Watch progress, My List and failed releases are stored in `/var/lib/nzbcast/library.db`
-(`~/.local/share/nzbcast/library.db` when the server runs as a user).
+(`~/.local/share/nzbcast/library.db` when the server runs as a user). Beside it are the logs (`server.log`) and
+`secret.key`, which signs the tokens apps get when they sign in. Deleting it signs every app out.
 
 ## Keep it at home
 
