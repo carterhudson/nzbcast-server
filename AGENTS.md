@@ -3,8 +3,8 @@
 A self-hosted living-room streamer. This repo is the server, as a library: it finds and streams Usenet releases.
 It knows nothing of any frontend. A frontend is its own app that depends on the server (`nzbcast:server`) and runs it
 with `runNzbcast`, adding its own routes, which reach the server through `NzbCore`. Jellyfin's API, for
-Jellyfin apps, is the first, in the nzbcast-jellyfin repo, which is also what gets installed. The TV app and the browser app
-live in the nzbcast-tv repo. Both are checked out beside this one and take the server from this checkout.
+Jellyfin apps, is the first, in the nzbcast-jellyfin repo, which is also what gets installed. It is checked out beside
+this one and takes the server from this checkout.
 
 The old wiki, from before the repos split, is in the private nzbcast repo
 (`https://github.com/carterhudson/nzbcast.wiki.git`). Its Decision Log records the earlier design decisions, and
@@ -41,11 +41,11 @@ Kotlin 2.5, JVM toolchain 17. Versions live in `gradle/libs.versions.toml`.
   `usenet-ktor`: `StreamRegistry` and `streamRoutes`, which serve `/stream/{id}` with HTTP ranges. Change and test it
   in that repo.
 - `library/`: SQLite stores for watch progress, My List, and failed releases (`~/.local/share/nzbcast/library.db`).
-- `logs/`, `settings/`: the server's own pages, `/logs` and `/settings`, and the settings API the form uses.
+- `logs/`, `settings/`: the server's own pages, `/logs` and `/settings`.
 
 ### api (`api/src`)
 
-- `commonMain`: the models (`nzbcast.shared`) and `Outcome`, which compile for wasm too, for the browser app.
+- `commonMain`: the models (`nzbcast.shared`) and `Outcome`.
 - `jvmMain`: `NzbCore` (what the server does for a frontend: trending, search, details, episodes, progress,
   My List, play, probe, stream paths) and `ProbedMedia`. The server installs JSON content negotiation and WebSockets
   for the whole app, so a frontend must not install them again.
@@ -54,12 +54,10 @@ Kotlin 2.5, JVM toolchain 17. Versions live in `gradle/libs.versions.toml`.
 
 ```bash
 ./gradlew :server:test                  # server tests (sources, catalog, library)
-./gradlew :api:compileKotlinWasmJs      # check that the models still compile for the browser app
 ```
 
 ## Gotchas
 
-- `api` keeps its wasm target although nothing here uses it: the browser app in the nzbcast-tv repo compiles it.
 - Secrets (`TMDB_READ_TOKEN`, indexer and Usenet credentials) live only in `server.env` where the server runs.
   Never commit them.
 

@@ -3,16 +3,13 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-// nzbcast:api, so the nzbcast-tv repo can take it from a checkout of this one in a composite build.
+// nzbcast:api, so a frontend can take it from a checkout of this one in a composite build.
 group = "nzbcast"
 
-// What a frontend compiles against. The models are common code, for the JVM and for the browser app on WebAssembly;
-// NzbCore, what the server does for a frontend, is JVM only.
+// What a frontend compiles against: the models (common code) and NzbCore, what the server does for a frontend.
 kotlin {
     jvmToolchain(17)
     jvm()
-    @OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
-    wasmJs { browser() }
 
     sourceSets {
         commonMain.dependencies {

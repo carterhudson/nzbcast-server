@@ -45,11 +45,21 @@ import kotlinx.html.textInput
 import kotlinx.html.title
 import kotlinx.html.unsafe
 import kotlinx.html.visit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import nzbcast.server.Settings
 import nzbcast.server.blockNumbers
 import nzbcast.server.isSameOrigin
+import nzbcast.server.sources.NewznabClient
 import nzbcast.shared.IndexerStatus
 import org.koin.ktor.ext.inject
+import kotlin.system.exitProcess
+import kotlin.time.Duration.Companion.seconds
+
+private val INDEXER_CHECK_TIMEOUT = 10.seconds
 
 /**
  * A form on the LAN for the server's keys and addresses, reached from the TV's Settings screen. Saving rewrites
@@ -112,15 +122,30 @@ fun Route.settingsRoutes(settings: Settings) {
     }
 }
 
-/** The saved indexer's status; null until both its URL and key are set. */
+/** Whether the saved indexer answers with its key; null until both its URL and key are set. */
 private suspend fun indexerStatus(
     http: HttpClient,
     values: Map<String, String>,
-): IndexerStatus? = checkIndexer(
-    http = http,
-    url = values["NEWZNAB_URL"],
-    apiKey = values["NEWZNAB_API_KEY"],
-)
+): IndexerStatus? {
+    val url = values["NEWZNAB_URL"]
+    val apiKey = values["NEWZNAB_API_KEY"]
+    if (url.isNullOrBlank() || apiKey.isNullOrBlank()) return null
+    return withTimeoutOrNull(INDEXER_CHECK_TIMEOUT) {
+        NewznabClient(
+            http = http,
+            baseUrl = url.trim(),
+            apiKey = apiKey.trim(),
+        ).status()
+    } ?: IndexerStatus.Failed("No answer in ${INDEXER_CHECK_TIMEOUT.inWholeSeconds} seconds")
+}
+
+/** Exits a moment after the response leaves; systemd (Restart=always) starts the server with the new values. */
+private fun restartSoon() {
+    CoroutineScope(Dispatchers.Default).launch {
+        delay(1.seconds)
+        exitProcess(0)
+    }
+}
 
 private fun HTML.settingsPage(
     values: Map<String, String>,
@@ -297,6 +322,9 @@ private fun FlowContent.indexerStatus(status: IndexerStatus) {
         is IndexerStatus.Failed -> p("status failed") { +"Indexer check failed: ${status.reason}" }
     }
 }
+
+/** The end of a saved key, shown so the viewer can tell which key it is. Passwords never show one. */
+private fun String.keyEnding(): String = trim().takeLast(4)
 
 /** The TV's Canopy palette, so the form looks like the app that links to it. */
 private const val SETTINGS_STYLE = """

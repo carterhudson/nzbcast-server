@@ -7,7 +7,6 @@ import nzbcast.server.logs.captureOutput
 import nzbcast.server.logs.logRoutes
 import nzbcast.server.logs.reportFailures
 import nzbcast.api.NzbCore
-import nzbcast.server.settings.serverSettingsRoutes
 import nzbcast.server.settings.settingsRoutes
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
@@ -173,7 +172,6 @@ fun Application.module(
         get("/health") { call.respondText(if (settings.missing.isEmpty()) "ok" else "unconfigured") }
         passwordRequired(Access(settings.password)) {
             settingsRoutes(settings)
-            serverSettingsRoutes(settings)
             getKoin().getOrNull<LogBuffer>()?.let { logRoutes(it) }
         }
         getKoin()
