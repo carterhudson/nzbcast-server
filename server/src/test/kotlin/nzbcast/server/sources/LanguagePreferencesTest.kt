@@ -38,6 +38,24 @@ class LanguagePreferencesTest {
     }
 
     @Test
+    fun `Cantonese matches Chinese tracks and no language matches any`() {
+        val preferences = LanguagePreferences(
+            audio = null,
+            subtitles = Language.ENGLISH,
+            subtitlesAlways = false,
+        )
+
+        assertEquals(
+            expected = listOf("yue", "zh", "zho", "chi"),
+            actual = preferences.audioCodes(originalLanguage = "cn"),
+        )
+        assertEquals(
+            expected = emptyList(),
+            actual = preferences.audioCodes(originalLanguage = "xx"),
+        )
+    }
+
+    @Test
     fun `a chosen audio language ignores the title's`() {
         val preferences = LanguagePreferences(
             audio = Language.ENGLISH,

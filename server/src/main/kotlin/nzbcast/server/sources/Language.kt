@@ -108,8 +108,18 @@ private val BIBLIOGRAPHIC_CODES = mapOf(
     "bo" to "tib", "cy" to "wel",
 )
 
-/** How files tag tracks in the language TMDB calls [code] (ISO 639-1, such as "ko"): "ko" and "kor". */
+// TMDB's own codes, outside ISO 639-1: "cn" is Cantonese, which files tag as Chinese or "yue"; "xx" is no language.
+private val TMDB_CODES = mapOf(
+    "cn" to listOf("yue", "zh", "zho", "chi"),
+    "xx" to emptyList(),
+)
+
+/**
+ * How files tag tracks in the language TMDB calls [code] (ISO 639-1, such as "ko"): "ko" and "kor". Empty for a
+ * title with no spoken language, which any audio fits.
+ */
 fun trackCodes(code: String): List<String> {
+    TMDB_CODES[code]?.let { return it }
     Language.entries.firstOrNull { it.code == code }?.let { return it.trackCodes }
     val threeLetter = try {
         Locale.forLanguageTag(code).isO3Language

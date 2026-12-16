@@ -93,7 +93,8 @@ class PlaybackService(
                 source = source,
                 languageCodes = audioCodes,
                 subtitleCodes = languages.subtitles.trackCodes,
-                subtitlesAlways = languages.subtitlesAlways || audioCodes.none { it in languages.subtitles.trackCodes },
+                subtitlesAlways = languages.subtitlesAlways ||
+                    audioCodes.isNotEmpty() && audioCodes.none { it in languages.subtitles.trackCodes },
             )
         }
         val failure = playFailure(

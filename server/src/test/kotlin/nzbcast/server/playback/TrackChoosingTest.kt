@@ -68,6 +68,14 @@ class TrackChoosingTest {
     }
 
     @Test
+    fun `a title with no spoken language takes any audio and no full subtitles`() {
+        assertEquals(
+            expected = TrackChoice(audioIndex = 1, subtitleIndex = null),
+            actual = choose(media(audio = listOf("fre"), subtitles = listOf("eng" to false)), audio = emptyList()),
+        )
+    }
+
+    @Test
     fun `audio in the subtitle language starts with forced subtitles only, or full ones when always`() {
         val englishRelease = media(
             audio = listOf("eng"),
