@@ -61,5 +61,17 @@ class SourceServiceTest {
         )
     }
 
+    @Test
+    fun `English audio puts dual audio ahead of untagged releases of a Japanese title`() = runTest {
+        val service = fakeSourceService(language = Language.ENGLISH) { url ->
+            if (url.isIndexer()) newznabResults("Movie.2020.1080p.WEB", "Movie.2020.DUAL.1080p.WEB") else movieDetail
+        }
+
+        assertEquals(
+            expected = listOf("Movie.2020.DUAL.1080p.WEB", "Movie.2020.1080p.WEB"),
+            actual = assertIs<Outcome.Ok<List<Source>>>(service.sources(movie)).value.map { it.releaseName },
+        )
+    }
+
     private fun Url.isIndexer() = encodedPath == "/api"
 }

@@ -51,8 +51,8 @@ class SourceService(
                 failedIds = failedReleases.all(),
                 now = ZonedDateTime.now(),
                 language = language ?: Language.entries.firstOrNull { it.code == original },
-                // Untagged releases carry the original audio, and English is the usual untagged dub.
-                untaggedFits = language == null || language == Language.ENGLISH || language.code == original,
+                // Untagged releases carry the original audio.
+                untaggedFits = language == null || language.code == original,
             ),
         )
     }
