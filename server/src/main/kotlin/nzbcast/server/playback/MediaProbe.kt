@@ -33,12 +33,22 @@ class MediaProbe(
 
     /** Null for an id the server never handed out, a release ffprobe finds no video in, or ffprobe failing. */
     suspend fun media(id: String): ProbedMedia? {
-        if (streams.get(id) == null) return null
+        val file = streams.get(id) ?: return null
         val url = "$streamBaseUrl/stream/$id"
-        return probes.sharedResult(key = id) { scope.async { probe(url) } }
+        return probes.sharedResult(key = id) {
+            scope.async {
+                probe(
+                    url = url,
+                    fallbackSizeBytes = file.size,
+                )
+            }
+        }
     }
 
-    private suspend fun probe(url: String): ProbedMedia? = withContext(ioDispatcher) {
+    private suspend fun probe(
+        url: String,
+        fallbackSizeBytes: Long,
+    ): ProbedMedia? = withContext(ioDispatcher) {
         val process = ProcessBuilder("ffprobe", "-v", "error", "-show_format", "-show_streams", "-of", "json", url)
             .redirectError(ProcessBuilder.Redirect.DISCARD)
             .start()
@@ -48,7 +58,11 @@ class MediaProbe(
             process.destroyForcibly()
         }
         try {
-            parseProbedMedia(runInterruptible(ioDispatcher) { process.inputStream.bufferedReader().readText() })
+            val output = runInterruptible(ioDispatcher) { process.inputStream.bufferedReader().readText() }
+            parseProbedMedia(
+                json = output,
+                fallbackSizeBytes = fallbackSizeBytes,
+            )
         } finally {
             deadline.cancel()
             process.destroyForcibly()
