@@ -2,6 +2,7 @@ package nzbcast.server.settings
 
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.respondError
 import io.ktor.client.request.basicAuth
 import io.ktor.client.request.get
@@ -109,5 +110,55 @@ class SettingsPageTest {
             ),
         )
         assertEquals("new-key", values["NEWZNAB_API_KEY"])
+    }
+
+    @Test
+    fun `a failed indexer check hides the API key on the settings page`() = testApplication {
+        val config = createTempDirectory()
+        config.resolve("nzbcast").createDirectories().resolve("server.env").writeText(
+            "NZBCAST_PASSWORD=hunter2\n" +
+                "NEWZNAB_URL=https://indexer.example/api\n" +
+                "NEWZNAB_API_KEY=secret-indexer-key\n",
+        )
+        val settings = Settings.fromEnvironment(
+            mapOf(
+                "HOME" to "/nonexistent",
+                "XDG_CONFIG_HOME" to config.toString(),
+                "NZBCAST_PASSWORD" to "hunter2",
+            ),
+        )
+        application {
+            module(
+                dependencies = org.koin.dsl.module {
+                    single {
+                        HttpClient(
+                            MockEngine { request ->
+                                if (request.url.parameters["t"] == "caps") {
+                                    respond("""<caps><server title="Geek"/></caps>""")
+                                } else {
+                                    respondError(HttpStatusCode.InternalServerError)
+                                }
+                            },
+                        ) {
+                            expectSuccess = true
+                        }
+                    }
+                },
+                settings = settings,
+                access = Access(
+                    password = settings.password,
+                    secret = ByteArray(32),
+                ),
+            )
+        }
+        val page = client.get("/settings") {
+            basicAuth(
+                username = "me",
+                password = "hunter2",
+            )
+        }.bodyAsText()
+        assertTrue("Indexer check failed:" in page)
+        assertTrue("apikey=***" in page)
+        assertFalse("secret-indexer-key" in page)
     }
 }

@@ -19,6 +19,7 @@ import io.github.carterhudson.usenet.UsenetClient
 import io.github.carterhudson.usenet.ktor.StreamRegistry
 import nzbcast.shared.PlayRequest
 import nzbcast.server.library.UnavailableStore
+import nzbcast.server.logs.redactedMessage
 import nzbcast.shared.PlayFailure
 import nzbcast.shared.PlayResult
 import nzbcast.shared.Source
@@ -147,7 +148,7 @@ class PlaybackService(
                 )
             }
             is OpenResult.Unavailable -> {
-                val reason = opened.cause.message ?: opened.cause::class.simpleName.orEmpty()
+                val reason = opened.cause.redactedMessage()
                 println("Release ${source.releaseName} could not open: $reason")
                 Outcome.Unavailable(
                     service = "Usenet",
@@ -158,7 +159,7 @@ class PlaybackService(
     } catch (exception: CancellationException) {
         throw exception
     } catch (exception: Exception) {
-        val reason = exception.message ?: exception::class.simpleName.orEmpty()
+        val reason = exception.redactedMessage()
         println("Release ${source.releaseName} could not be fetched from the indexer: $reason")
         Outcome.Unavailable(
             service = "Indexer",

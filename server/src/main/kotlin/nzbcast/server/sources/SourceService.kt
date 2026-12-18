@@ -8,6 +8,7 @@ import nzbcast.api.Outcome
 import nzbcast.server.catalog.TmdbClient
 import nzbcast.server.catalog.TmdbDetail
 import nzbcast.server.library.FailedReleaseStore
+import nzbcast.server.logs.redactedMessage
 import nzbcast.shared.PlayTarget
 import nzbcast.shared.Source
 import java.time.Duration
@@ -163,7 +164,7 @@ class SourceService(
         exception: Exception,
     ) = Outcome.Unavailable(
         service = service,
-        reason = exception.message ?: exception::class.simpleName.orEmpty(),
+        reason = exception.redactedMessage(),
     )
 
     /** Releases for [target], whose TMDB [detail] is given; none for a title without an IMDb or TVDB id. */

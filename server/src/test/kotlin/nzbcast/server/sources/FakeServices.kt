@@ -32,6 +32,7 @@ fun fakeEngine(answer: (Url) -> String?) = MockEngine { request ->
  */
 fun fakeSourceService(
     language: Language? = null,
+    indexerApiKey: String = "key",
     failedReleases: FailedReleaseStore = FailedReleaseStore(testDatabase()),
     answer: (Url) -> String?,
 ) = SourceService(
@@ -45,7 +46,7 @@ fun fakeSourceService(
         NewznabClient(
             http = HttpClient(fakeEngine(answer)) { expectSuccess = true },
             baseUrl = "https://indexer/api",
-            apiKey = "key",
+            apiKey = indexerApiKey,
         ),
     ),
     language = language,

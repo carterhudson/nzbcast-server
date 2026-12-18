@@ -7,7 +7,9 @@ import nzbcast.shared.PlayTarget
 import nzbcast.shared.Source
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 class SourceServiceTest {
     private val movie = PlayTarget.Movie(1)
@@ -22,6 +24,21 @@ class SourceServiceTest {
             expected = "TMDB",
             actual = assertIs<Outcome.Unavailable>(service.sources(movie)).service,
         )
+    }
+
+    @Test
+    fun `an indexer failure hides the API key in the unavailable reason`() = runTest {
+        val service = fakeSourceService(indexerApiKey = "secret-indexer-key") { url ->
+            if (url.isIndexer()) null else movieDetail
+        }
+
+        val unavailable = assertIs<Outcome.Unavailable>(service.sources(movie))
+        assertEquals(
+            expected = "Indexer",
+            actual = unavailable.service,
+        )
+        assertTrue("apikey=***" in unavailable.reason)
+        assertFalse("secret-indexer-key" in unavailable.reason)
     }
 
     @Test

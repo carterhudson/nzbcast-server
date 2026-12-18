@@ -6,6 +6,7 @@ import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import io.ktor.client.statement.readRawBytes
 import kotlinx.coroutines.CancellationException
+import nzbcast.server.logs.redactedMessage
 import nzbcast.shared.IndexerStatus
 import org.w3c.dom.Element
 import java.time.ZonedDateTime
@@ -61,7 +62,7 @@ class NewznabClient(
     } catch (exception: CancellationException) {
         throw exception
     } catch (exception: Exception) {
-        IndexerStatus.Failed(exception.message ?: exception::class.simpleName.orEmpty())
+        IndexerStatus.Failed(exception.redactedMessage())
     }
 
     /** The NZB behind a result's link, which already carries the API key. */
