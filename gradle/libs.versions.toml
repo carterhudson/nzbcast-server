@@ -5,7 +5,7 @@ koin = "4.2.2"
 exposed = "1.6.1"
 sqlite = "3.54.1.0"
 serialization = "1.13.0"
-usenet = "0.2.0"
+usenet = "0.3.0"
 
 [libraries]
 ktor-server-core = { module = "io.ktor:ktor-server-core", version.ref = "ktor" }
