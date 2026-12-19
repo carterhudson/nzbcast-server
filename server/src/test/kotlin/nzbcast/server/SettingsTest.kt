@@ -1,5 +1,6 @@
 package nzbcast.server
 
+import kotlin.io.path.Path
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.writeText
@@ -57,5 +58,50 @@ class SettingsTest {
             ),
             actual = settings.indexers,
         )
+    }
+
+    @Test
+    fun `explicit config and data dir overrides win on every OS`() {
+        val config = createTempDirectory()
+        val data = createTempDirectory()
+        val settings = Settings.fromEnvironment(
+            processEnvironment = mapOf(
+                "NZBCAST_CONFIG_DIR" to config.toString(),
+                "NZBCAST_DATA_DIR" to data.toString(),
+                "APPDATA" to "/ignored/appdata",
+                "LOCALAPPDATA" to "/ignored/localappdata",
+                "XDG_CONFIG_HOME" to "/ignored/xdg-config",
+                "XDG_DATA_HOME" to "/ignored/xdg-data",
+            ),
+            osName = "Windows 11",
+        )
+        assertEquals(config.resolve("server.env"), settings.environmentFile)
+        assertEquals(data.resolve("library.db"), settings.libraryFile)
+    }
+
+    @Test
+    fun `Windows defaults use APPDATA and LOCALAPPDATA`() {
+        val settings = Settings.fromEnvironment(
+            processEnvironment = mapOf(
+                "USERPROFILE" to "/users/viewer",
+                "APPDATA" to "/users/viewer/AppData/Roaming",
+                "LOCALAPPDATA" to "/users/viewer/AppData/Local",
+            ),
+            osName = "Windows 11",
+        )
+        assertEquals(Path("/users/viewer/AppData/Roaming/nzbcast/server.env"), settings.environmentFile)
+        assertEquals(Path("/users/viewer/AppData/Local/nzbcast/library.db"), settings.libraryFile)
+    }
+
+    @Test
+    fun `macOS and Linux default to XDG directories under HOME`() {
+        for (os in listOf("Mac OS X", "Linux")) {
+            val settings = Settings.fromEnvironment(
+                processEnvironment = mapOf("HOME" to "/users/viewer"),
+                osName = os,
+            )
+            assertEquals(Path("/users/viewer/.config/nzbcast/server.env"), settings.environmentFile)
+            assertEquals(Path("/users/viewer/.local/share/nzbcast/library.db"), settings.libraryFile)
+        }
     }
 }

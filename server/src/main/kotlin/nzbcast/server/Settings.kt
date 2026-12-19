@@ -42,12 +42,18 @@ data class Settings(
          * The file is read here, not by systemd, which would take quotes and backslashes in a value as its own
          * syntax: the settings page writes each value as it was typed.
          */
-        fun fromEnvironment(processEnvironment: Map<String, String> = System.getenv()): Settings {
-            val home = processEnvironment["HOME"] ?: System.getProperty("user.home")
-            val environmentFile = Path(
-                "${processEnvironment["XDG_CONFIG_HOME"] ?: "$home/.config"}/nzbcast",
-                "server.env",
-            )
+        fun fromEnvironment(
+            processEnvironment: Map<String, String> = System.getenv(),
+            osName: String = System.getProperty("os.name").orEmpty(),
+        ): Settings {
+            val home = processEnvironment["HOME"]?.takeIf { it.isNotBlank() }
+                ?: processEnvironment["USERPROFILE"]?.takeIf { it.isNotBlank() }
+                ?: System.getProperty("user.home")
+            val environmentFile = defaultConfigDir(
+                environment = processEnvironment,
+                home = home,
+                osName = osName,
+            ).resolve("server.env")
             val environment = readEnvironment(environmentFile) + processEnvironment
             val missing = mutableListOf<String>()
             fun required(name: String) = environment[name]?.takeIf { it.isNotBlank() } ?: "".also { missing += name }
@@ -96,16 +102,52 @@ data class Settings(
                     .split(',', ' ')
                     .map { it.trim().lowercase() }
                     .filter { it.isNotEmpty() },
-                libraryFile = Path(
-                    environment["NZBCAST_DATA_DIR"]
-                        ?: "${environment["XDG_DATA_HOME"] ?: "$home/.local/share"}/nzbcast",
-                    "library.db",
-                ),
+                libraryFile = defaultDataDir(
+                    environment = environment,
+                    home = home,
+                    osName = osName,
+                ).resolve("library.db"),
                 environmentFile = environmentFile,
                 missing = missing,
             )
         }
     }
+}
+
+/**
+ * Directory holding `server.env`. [environment] is checked for `NZBCAST_CONFIG_DIR`, then Windows `APPDATA`, then
+ * `XDG_CONFIG_HOME` / `~/.config`.
+ */
+internal fun defaultConfigDir(
+    environment: Map<String, String>,
+    home: String,
+    osName: String,
+): Path {
+    environment["NZBCAST_CONFIG_DIR"]?.takeIf { it.isNotBlank() }?.let { return Path(it) }
+    if (osName.startsWith("windows", ignoreCase = true)) {
+        val base = environment["APPDATA"]?.takeIf { it.isNotBlank() } ?: "$home/AppData/Roaming"
+        return Path(base, "nzbcast")
+    }
+    val base = environment["XDG_CONFIG_HOME"]?.takeIf { it.isNotBlank() } ?: "$home/.config"
+    return Path(base, "nzbcast")
+}
+
+/**
+ * Directory holding `library.db`, logs, and `secret.key`. [environment] is checked for `NZBCAST_DATA_DIR`, then
+ * Windows `LOCALAPPDATA`, then `XDG_DATA_HOME` / `~/.local/share`.
+ */
+internal fun defaultDataDir(
+    environment: Map<String, String>,
+    home: String,
+    osName: String,
+): Path {
+    environment["NZBCAST_DATA_DIR"]?.takeIf { it.isNotBlank() }?.let { return Path(it) }
+    if (osName.startsWith("windows", ignoreCase = true)) {
+        val base = environment["LOCALAPPDATA"]?.takeIf { it.isNotBlank() } ?: "$home/AppData/Local"
+        return Path(base, "nzbcast")
+    }
+    val base = environment["XDG_DATA_HOME"]?.takeIf { it.isNotBlank() } ?: "$home/.local/share"
+    return Path(base, "nzbcast")
 }
 
 private val BLOCK_HOST = Regex("USENET_BLOCK_(\\d+)_HOST")
