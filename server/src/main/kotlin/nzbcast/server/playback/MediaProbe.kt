@@ -8,11 +8,13 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import nzbcast.api.ProbedMedia
+import java.io.Closeable
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.seconds
@@ -25,7 +27,7 @@ class MediaProbe(
     private val streams: StreamRegistry,
     private val streamBaseUrl: String,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-) {
+) : Closeable {
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
 
     /** One probe per stream, shared by every request for it: a seek must not wait for ffprobe again. */
@@ -43,6 +45,10 @@ class MediaProbe(
                 )
             }
         }
+    }
+
+    override fun close() {
+        scope.cancel()
     }
 
     private suspend fun probe(

@@ -1,6 +1,18 @@
 package nzbcast.server
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import java.io.Closeable
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.time.Duration.Companion.seconds
 import nzbcast.server.logs.LogBuffer
 import nzbcast.server.playback.reportBlockUsage
 import nzbcast.server.logs.captureOutput
@@ -46,47 +58,115 @@ import kotlinx.serialization.json.Json
 /** The server's own probes reach its streams on loopback, so the port is fixed here rather than by the frontend. */
 const val SERVER_PORT = 8700
 
+/** Wait briefly after responding to a settings save so the browser receives the page before reload. */
+private val RELOAD_DELAY = 1.seconds
+
 /**
  * Runs the server with a frontend, such as Jellyfin's API, and blocks until it stops. The frontend's routes sit
- * beside the server's own (/stream, /settings, /logs, /health) and reach the server through [NzbCore].
+ * beside the server's own (/stream, /settings, /logs, /health) and reach the server through [NzbCore]. Saving
+ * settings reloads the server in place, so no external supervisor is required.
  */
 fun runNzbcast(frontend: Route.(NzbCore) -> Unit) {
     // Ktor and Exposed write to SLF4J, which has no backend here; failed requests reach the log through
     // StatusPages instead. This hides SLF4J's warning that it drops everything.
     System.setProperty("slf4j.internal.verbosity", "ERROR")
-    val settings = Settings.fromEnvironment()
-    val logs = LogBuffer(settings.libraryFile.resolveSibling("server.log"))
+    val firstSettings = Settings.fromEnvironment()
+    val logs = LogBuffer(firstSettings.libraryFile.resolveSibling("server.log"))
     captureOutput(logs)
-    val access = Access(
-        password = settings.password,
-        secret = readOrCreateSecret(settings.libraryFile.resolveSibling("secret.key")),
+    val stopping = AtomicBoolean(false)
+    val stopped = CountDownLatch(1)
+    val activeReload = AtomicReference<CompletableDeferred<Unit>?>(null)
+    val shutdownHook = Thread(
+        {
+            stopping.set(true)
+            activeReload.get()?.complete(Unit)
+            stopped.await(SHUTDOWN_WAIT_SECONDS, TimeUnit.SECONDS)
+        },
+        "nzbcast-shutdown",
     )
-    embeddedServer(
-        factory = CIO,
-        port = SERVER_PORT,
-    ) {
-        module(
-            dependencies = module {
-                includes(
-                    appModule(
-                        settings = settings,
-                        access = access,
-                    ),
-                )
-                single { logs }
-            },
-            settings = settings,
-            access = access,
+    Runtime.getRuntime().addShutdownHook(shutdownHook)
+    try {
+        runServerLoop(
+            initialSettings = firstSettings,
+            logs = logs,
+            stopping = stopping,
+            activeReload = activeReload,
+            port = SERVER_PORT,
             frontend = frontend,
         )
-    }.start(wait = true)
+    } finally {
+        stopped.countDown()
+        runCatching { Runtime.getRuntime().removeShutdownHook(shutdownHook) }
+    }
+}
+
+/** Upper bound for the shutdown hook to wait on `server.stop(...)` and cleanup before letting the JVM exit. */
+private const val SHUTDOWN_WAIT_SECONDS = 8L
+
+internal fun runServerLoop(
+    initialSettings: Settings,
+    logs: LogBuffer,
+    stopping: AtomicBoolean,
+    activeReload: AtomicReference<CompletableDeferred<Unit>?>,
+    port: Int,
+    reloadSettings: () -> Settings = Settings::fromEnvironment,
+    reloadDelay: kotlin.time.Duration = RELOAD_DELAY,
+    frontend: Route.(NzbCore) -> Unit,
+) {
+    var settings = initialSettings
+    while (!stopping.get()) {
+        val reload = CompletableDeferred<Unit>()
+        activeReload.set(reload)
+        val access = Access(
+            password = settings.password,
+            secret = readOrCreateSecret(settings.libraryFile.resolveSibling("secret.key")),
+        )
+        val closeables = CopyOnWriteArrayList<Closeable>()
+        val server = embeddedServer(
+            factory = CIO,
+            port = port,
+        ) {
+            module(
+                dependencies = module {
+                    includes(
+                        appModule(
+                            settings = settings,
+                            access = access,
+                            onCreateCloseable = { closeables += it },
+                        ),
+                    )
+                    single { logs }
+                },
+                settings = settings,
+                access = access,
+                restart = {
+                    CoroutineScope(Dispatchers.Default).launch {
+                        delay(reloadDelay)
+                        reload.complete(Unit)
+                    }
+                },
+                frontend = frontend,
+            )
+        }.start(wait = false)
+        runBlocking { reload.await() }
+        server.stop(
+            gracePeriodMillis = 1_000,
+            timeoutMillis = 5_000,
+        )
+        closeables.forEach { closeable -> runCatching { closeable.close() } }
+        if (!stopping.get()) {
+            println("Reloading settings")
+            settings = reloadSettings()
+        }
+    }
 }
 
 fun appModule(
     settings: Settings,
     access: Access,
+    onCreateCloseable: (Closeable) -> Unit = {},
 ) = module {
-    single { TmdbClient(TmdbClient.httpClient(settings.tmdbReadToken)) }
+    single { TmdbClient(TmdbClient.httpClient(settings.tmdbReadToken)).also(onCreateCloseable) }
     single { LibraryDatabase.open(settings.libraryFile) }
     single { ProgressStore(get()) }
     single { MyListStore(get()) }
@@ -126,7 +206,7 @@ fun appModule(
                     contentType = ContentType.Any,
                 )
             }
-        }
+        }.also(onCreateCloseable)
     }
     single {
         SourceService(
@@ -146,7 +226,7 @@ fun appModule(
         UsenetClient(
             server = settings.usenet,
             fallbacks = settings.usenetBlocks,
-        )
+        ).also(onCreateCloseable)
     }
     single { StreamRegistry() }
     single {
@@ -164,7 +244,7 @@ fun appModule(
         MediaProbe(
             streams = get(),
             streamBaseUrl = "http://127.0.0.1:$SERVER_PORT",
-        )
+        ).also(onCreateCloseable)
     }
     single<NzbCore> {
         ServerCore(
@@ -183,6 +263,7 @@ fun Application.module(
     dependencies: Module,
     settings: Settings,
     access: Access,
+    restart: () -> Unit = ::restartSoon,
     frontend: Route.(NzbCore) -> Unit = {},
 ) {
     install(Koin) { modules(dependencies) }
@@ -197,12 +278,17 @@ fun Application.module(
         if (!access.isPasswordSet) {
             passwordSetupRoutes(
                 environmentFile = settings.environmentFile,
-                restart = ::restartSoon,
+                restart = restart,
             )
         }
         if (access.isPasswordSet) signInRoutes(access)
         passwordRequired(access) {
-            if (access.isPasswordSet) settingsRoutes(settings)
+            if (access.isPasswordSet) {
+                settingsRoutes(
+                    settings = settings,
+                    restart = restart,
+                )
+            }
             getKoin().getOrNull<LogBuffer>()?.let { logRoutes(it) }
         }
         getKoin()

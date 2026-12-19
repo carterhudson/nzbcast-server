@@ -12,11 +12,12 @@ import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
+import java.io.Closeable
 
 /** Fetched with a title's detail in the same call: the IMDb id for ratings, and titles for "More like this". */
 private const val DETAIL_EXTRAS = "external_ids,recommendations,images"
 
-class TmdbClient(private val http: HttpClient) {
+class TmdbClient(private val http: HttpClient) : Closeable {
     suspend fun trendingMovies(): TmdbPage = http.get("trending/movie/week").body()
 
     suspend fun trendingShows(): TmdbPage = http.get("trending/tv/week").body()
@@ -36,6 +37,10 @@ class TmdbClient(private val http: HttpClient) {
     suspend fun episodeGroups(showId: Int): TmdbEpisodeGroups = http.get("tv/$showId/episode_groups").body()
 
     suspend fun episodeGroup(id: String): TmdbEpisodeGroup = http.get("tv/episode_group/$id").body()
+
+    override fun close() {
+        http.close()
+    }
 
     companion object {
         fun httpClient(

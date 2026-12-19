@@ -62,10 +62,13 @@ import kotlin.time.Duration.Companion.seconds
 private val INDEXER_CHECK_TIMEOUT = 10.seconds
 
 /**
- * A form on the LAN for the server's keys and addresses. Saving rewrites server.env and exits; systemd
- * (Restart=always) starts the server again with the new values.
+ * A form on the LAN for the server's keys and addresses. Saving rewrites server.env and calls [restart] so the new
+ * values take effect.
  */
-fun Route.settingsRoutes(settings: Settings) {
+fun Route.settingsRoutes(
+    settings: Settings,
+    restart: () -> Unit = ::restartSoon,
+) {
     // Resolved on first request, so the server starts (and /health answers) before it is configured.
     val http by inject<HttpClient>()
 
@@ -102,7 +105,7 @@ fun Route.settingsRoutes(settings: Settings) {
                 indexerStatus = null,
             )
         }
-        restartSoon()
+        restart()
     }
 }
 
@@ -169,7 +172,7 @@ private suspend fun indexerStatus(
     } ?: IndexerStatus.Failed("No answer in ${INDEXER_CHECK_TIMEOUT.inWholeSeconds} seconds")
 }
 
-/** Exits a moment after the response leaves; systemd (Restart=always) starts the server with the new values. */
+/** Exits a moment after the response leaves; fallback when no in-process reload callback is wired. */
 internal fun restartSoon() {
     CoroutineScope(Dispatchers.Default).launch {
         delay(1.seconds)
