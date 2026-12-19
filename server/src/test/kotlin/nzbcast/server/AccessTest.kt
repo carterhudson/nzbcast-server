@@ -85,7 +85,9 @@ class AccessTest {
     fun `the secret is made readable by its owner only and read back after a restart`() = runTest {
         val file = createTempDirectory().resolve("data/secret.key")
         val first = readOrCreateSecret(file)
-        assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(file)))
+        if (isPosix(file)) {
+            assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(file)))
+        }
         assertContentEquals(first, readOrCreateSecret(file))
     }
 

@@ -1,8 +1,7 @@
 package nzbcast.server.settings
 
-import java.nio.file.Files
+import nzbcast.server.createOwnerOnlyFile
 import java.nio.file.Path
-import java.nio.file.attribute.PosixFilePermissions
 import kotlin.io.path.exists
 import kotlin.io.path.readLines
 import kotlin.io.path.writeText
@@ -34,8 +33,7 @@ internal fun writeEnvironment(
         }
     } + values.filterKeys { it !in written }.map { [name, value] -> "$name=$value" }
     if (!file.exists()) {
-        Files.createDirectories(file.parent)
-        Files.createFile(file, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
+        createOwnerOnlyFile(file)
     }
     file.writeText(lines.joinToString(separator = "\n", postfix = "\n"))
 }

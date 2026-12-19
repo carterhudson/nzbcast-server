@@ -1,8 +1,6 @@
 package nzbcast.server
 
-import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.attribute.PosixFilePermissions
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
@@ -88,8 +86,7 @@ fun readOrCreateSecret(file: Path): ByteArray {
     if (file.exists() && file.fileSize() >= SECRET_BYTES) return file.readBytes()
     // A file cut short, as by a crash while writing it, is replaced.
     file.deleteIfExists()
-    Files.createDirectories(file.parent)
-    Files.createFile(file, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
+    createOwnerOnlyFile(file)
     val secret = ByteArray(SECRET_BYTES).also(SecureRandom()::nextBytes)
     file.writeBytes(secret)
     return secret

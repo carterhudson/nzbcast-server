@@ -1,11 +1,12 @@
 package nzbcast.server.logs
 
+import nzbcast.server.createOwnerOnlyFile
+import nzbcast.server.restrictToOwner
 import nzbcast.shared.LogLine
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
-import java.nio.file.attribute.PosixFilePermissions
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import kotlin.io.path.exists
@@ -31,7 +32,7 @@ class LogBuffer(
         // Older servers made these readable by everyone.
         listOf(rolled(), file)
             .filter { it.exists() }
-            .forEach { Files.setPosixFilePermissions(it, OWNER_ONLY) }
+            .forEach(::restrictToOwner)
         listOf(rolled(), file)
             .filter { it.exists() }
             .flatMap { it.readLines() }
@@ -55,7 +56,7 @@ class LogBuffer(
         if (file.exists() && file.fileSize() > maxFileBytes) {
             Files.move(file, rolled(), StandardCopyOption.REPLACE_EXISTING)
         }
-        if (!file.exists()) Files.createFile(file, PosixFilePermissions.asFileAttribute(OWNER_ONLY))
+        if (!file.exists()) createOwnerOnlyFile(file)
         Files.writeString(file, "$time\t$safe\n", StandardOpenOption.APPEND)
     }
 
@@ -95,8 +96,6 @@ class LogBuffer(
 }
 
 private val TIME = DateTimeFormatter.ofPattern("HH:mm:ss")
-
-private val OWNER_ONLY = PosixFilePermissions.fromString("rw-------")
 
 private const val SECRET_NAME = "api_?key|token|pass(?:word)?|pw"
 

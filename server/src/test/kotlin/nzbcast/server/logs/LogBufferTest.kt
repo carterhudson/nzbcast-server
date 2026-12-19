@@ -1,5 +1,6 @@
 package nzbcast.server.logs
 
+import nzbcast.server.isPosix
 import java.io.ByteArrayOutputStream
 import java.io.PrintStream
 import java.nio.file.Files
@@ -87,6 +88,7 @@ class LogBufferTest {
     fun `log files are readable by their owner only`() {
         val file = createTempDirectory().resolve("server.log")
         file.writeText("12:00:00\told\n")
+        if (!isPosix(file)) return
         Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rw-r--r--"))
         LogBuffer(file = file, clock = noon)
         assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(file)))
